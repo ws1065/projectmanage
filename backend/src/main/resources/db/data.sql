@@ -100,3 +100,10 @@ INSERT OR IGNORE INTO comment_log (id, entity_type, entity_id, requirement_id, t
     (9024, 'TASK', 5202, 20201, 5202, 'OVERDUE', 'SYSTEM', 22, '实验集扩容导致压测窗口后移半天，已补充延期原因。', NULL, '2026-04-18 11:50:00'),
     (9031, 'REQUIREMENT', 20202, 20202, NULL, 'CREATED', 'SYSTEM', 21, '创建离线特征缓存 spike。', NULL, '2026-04-15 10:00:00'),
     (9032, 'TASK', 5210, 20202, 5210, 'IN_PROGRESS', 'SYSTEM', 22, '缓存命中率验证已进入实验中段。', NULL, '2026-04-18 10:20:00');
+
+INSERT OR IGNORE INTO notification_config (
+    id, config_name, channel, reminder_level, offset_unit, offset_value, repeat_enabled,
+    repeat_interval_minutes, scope_type, scope_ref_id, target_type, enabled, created_at, updated_at
+) VALUES
+    (1, 'Phoenix 迭代到期预警', 'EMAIL', 'OWNER_AND_LEAD', 'HOUR', 12, 1, 180, 'PROJECT', 1, 'TASK', 1, '2026-04-01 09:00:00', '2026-04-18 10:00:00'),
+    (2, '研究任务逾期提醒', 'DINGTALK', 'OWNER', 'DAY', 1, 1, 240, 'PROJECT', 2, 'TASK', 1, '2026-04-01 09:00:00', '2026-04-18 10:00:00');

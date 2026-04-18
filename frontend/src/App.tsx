@@ -2,13 +2,17 @@ import {
   BarChartOutlined,
   ClockCircleOutlined,
   FilterOutlined,
+  MailOutlined,
   RiseOutlined,
   TeamOutlined,
-  ThunderboltOutlined
+  ThunderboltOutlined,
+  UploadOutlined
 } from '@ant-design/icons';
 import { Alert, Button, Card, Col, Layout, Row, Segmented, Select, Space, Statistic, Tag, Typography } from 'antd';
 import { useState, useTransition } from 'react';
 import { BurndownChartCard } from './components/BurndownChartCard';
+import { ImportCenterPanel } from './components/ImportCenterPanel';
+import { NotificationSettingsPanel } from './components/NotificationSettingsPanel';
 import { RequirementLifecycleView } from './components/RequirementLifecycleView';
 import { TeamLoadPanel } from './components/TeamLoadPanel';
 import { fetchBurndownReport, fetchRequirementLifecycle, fetchTeamLoad } from './services/reportService';
@@ -40,6 +44,7 @@ const requirementOptions: Record<ScopeType, Array<{ label: string; value: number
 
 export default function App() {
   const [isPending, startTransition] = useTransition();
+  const [workspaceMode, setWorkspaceMode] = useState<'DASHBOARD' | 'NOTIFICATIONS' | 'IMPORTS'>('DASHBOARD');
   const [scope, setScope] = useState<ScopeType>('ITERATION');
   const [team, setTeam] = useState<string>('phoenix-core');
   const [selectedRequirementId, setSelectedRequirementId] = useState<number>(10101);
@@ -70,12 +75,13 @@ export default function App() {
             <span className="eyebrow">Projectman / Delivery Observatory</span>
             <Title level={1}>研发工时与交付观测台</Title>
             <Paragraph>
-              把“需求流转、燃尽、延期、团队负载”放到一个可筛选的统一视图里。当前界面重点展示产品迭代和技术研究两类需求的交付状态，以及团队未来可调度容量。
+              把“需求流转、燃尽、延期、团队负载、提醒、导入”放到一个可切换的统一工作台里。当前界面既能看交付状态，也能直接配置提醒规则和执行导入。
             </Paragraph>
             <div className="masthead-tags">
               <Tag color="geekblue">免日填报</Tag>
               <Tag color="orange">延期说明强制</Tag>
               <Tag color="green">团队负载可观测</Tag>
+              <Tag color="purple">导入适配扩展</Tag>
             </div>
           </div>
 
@@ -95,10 +101,10 @@ export default function App() {
           <div className="filter-toolbar-head">
             <div>
               <Title level={4} style={{ margin: 0 }}>
-                观测筛选
+                工作区切换
               </Title>
               <Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
-                切换视角时会同时刷新燃尽、生命周期和团队负载面板。
+                根据当前阶段在“交付观测台 / 提醒配置 / 导入中心”之间切换。
               </Paragraph>
             </div>
             <Button type="default" icon={<FilterOutlined />}>
@@ -106,146 +112,176 @@ export default function App() {
             </Button>
           </div>
 
-          <div className="filter-grid">
-            <div className="filter-item">
-              <span>需求类型</span>
-              <Segmented
-                block
-                options={scopeOptions}
-                value={scope}
-                onChange={(value) => {
-                  startTransition(() => {
-                    const nextScope = value as ScopeType;
-                    setScope(nextScope);
-                    setSelectedRequirementId(requirementOptions[nextScope][0].value);
-                    setTeam(nextScope === 'ITERATION' ? 'phoenix-core' : 'ai-lab');
-                  });
-                }}
-              />
-            </div>
-
-            <div className="filter-item">
-              <span>观测团队</span>
-              <Select
-                value={team}
-                options={teamOptions}
-                onChange={(value) => startTransition(() => setTeam(value))}
-                suffixIcon={<TeamOutlined />}
-              />
-            </div>
-
-            <div className="filter-item">
-              <span>核心需求</span>
-              <Select
-                value={selectedRequirementId}
-                options={currentRequirementOptions}
-                onChange={(value) => startTransition(() => setSelectedRequirementId(value))}
-                suffixIcon={<RiseOutlined />}
-              />
-            </div>
-
-            <div className="filter-item">
-              <span>状态提示</span>
-              <Alert
-                type={scope === 'ITERATION' ? 'warning' : 'info'}
-                showIcon
-                message={scope === 'ITERATION' ? '发布窗口前仍有 1 个高风险缺陷修复任务' : '研究阶段的主要风险在压测扩样'}
-              />
-            </div>
+          <div className="workspace-switch">
+            <Segmented
+              block
+              value={workspaceMode}
+              options={[
+                { label: '交付观测台', value: 'DASHBOARD', icon: <BarChartOutlined /> },
+                { label: '提醒配置', value: 'NOTIFICATIONS', icon: <MailOutlined /> },
+                { label: '导入中心', value: 'IMPORTS', icon: <UploadOutlined /> }
+              ]}
+              onChange={(value) => setWorkspaceMode(value as 'DASHBOARD' | 'NOTIFICATIONS' | 'IMPORTS')}
+            />
           </div>
+
+          {workspaceMode === 'DASHBOARD' ? (
+            <div className="filter-grid">
+              <div className="filter-item">
+                <span>需求类型</span>
+                <Segmented
+                  block
+                  options={scopeOptions}
+                  value={scope}
+                  onChange={(value) => {
+                    startTransition(() => {
+                      const nextScope = value as ScopeType;
+                      setScope(nextScope);
+                      setSelectedRequirementId(requirementOptions[nextScope][0].value);
+                      setTeam(nextScope === 'ITERATION' ? 'phoenix-core' : 'ai-lab');
+                    });
+                  }}
+                />
+              </div>
+
+              <div className="filter-item">
+                <span>观测团队</span>
+                <Select
+                  value={team}
+                  options={teamOptions}
+                  onChange={(value) => startTransition(() => setTeam(value))}
+                  suffixIcon={<TeamOutlined />}
+                />
+              </div>
+
+              <div className="filter-item">
+                <span>核心需求</span>
+                <Select
+                  value={selectedRequirementId}
+                  options={currentRequirementOptions}
+                  onChange={(value) => startTransition(() => setSelectedRequirementId(value))}
+                  suffixIcon={<RiseOutlined />}
+                />
+              </div>
+
+              <div className="filter-item">
+                <span>状态提示</span>
+                <Alert
+                  type={scope === 'ITERATION' ? 'warning' : 'info'}
+                  showIcon
+                  message={scope === 'ITERATION' ? '发布窗口前仍有 1 个高风险缺陷修复任务' : '研究阶段的主要风险在压测扩样'}
+                />
+              </div>
+            </div>
+          ) : (
+            <Alert
+              type="info"
+              showIcon
+              message={workspaceMode === 'NOTIFICATIONS'
+                ? '当前工作区聚焦提醒规则配置与命中预览。'
+                : '当前工作区聚焦 Excel / Git 导入与禅道适配接口。'}
+            />
+          )}
         </Card>
 
-        <Row gutter={[18, 18]} className="kpi-strip">
-          <Col xs={24} sm={12} xl={6}>
-            <Card className="mini-stat-card panel-card" styles={{ body: { padding: 18 } }}>
-              <Statistic title="燃尽完成率" value={scope === 'ITERATION' ? 86 : 85} suffix="%" />
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} xl={6}>
-            <Card className="mini-stat-card panel-card" styles={{ body: { padding: 18 } }}>
-              <Statistic title="延期任务数" value={scope === 'ITERATION' ? 3 : 1} suffix="个" />
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} xl={6}>
-            <Card className="mini-stat-card panel-card" styles={{ body: { padding: 18 } }}>
-              <Statistic title="团队平均负载" value={scope === 'ITERATION' ? 91 : 74} suffix="%" />
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} xl={6}>
-            <Card className="mini-stat-card panel-card" styles={{ body: { padding: 18 } }}>
-              <Statistic title="空闲候选" value={scope === 'ITERATION' ? 2 : 2} suffix="人" />
-            </Card>
-          </Col>
-        </Row>
+        {workspaceMode === 'DASHBOARD' ? (
+          <>
+            <Row gutter={[18, 18]} className="kpi-strip">
+              <Col xs={24} sm={12} xl={6}>
+                <Card className="mini-stat-card panel-card" styles={{ body: { padding: 18 } }}>
+                  <Statistic title="燃尽完成率" value={scope === 'ITERATION' ? 86 : 85} suffix="%" />
+                </Card>
+              </Col>
+              <Col xs={24} sm={12} xl={6}>
+                <Card className="mini-stat-card panel-card" styles={{ body: { padding: 18 } }}>
+                  <Statistic title="延期任务数" value={scope === 'ITERATION' ? 3 : 1} suffix="个" />
+                </Card>
+              </Col>
+              <Col xs={24} sm={12} xl={6}>
+                <Card className="mini-stat-card panel-card" styles={{ body: { padding: 18 } }}>
+                  <Statistic title="团队平均负载" value={scope === 'ITERATION' ? 91 : 74} suffix="%" />
+                </Card>
+              </Col>
+              <Col xs={24} sm={12} xl={6}>
+                <Card className="mini-stat-card panel-card" styles={{ body: { padding: 18 } }}>
+                  <Statistic title="空闲候选" value={scope === 'ITERATION' ? 2 : 2} suffix="人" />
+                </Card>
+              </Col>
+            </Row>
 
-        <Row gutter={[24, 24]}>
-          <Col xs={24} xl={15}>
-            <BurndownChartCard
-              title={burndownTitle}
-              subtitle={burndownSubtitle}
-              scopeType={scope}
-              request={fetchBurndownReport}
-            />
-          </Col>
-          <Col xs={24} xl={9}>
-            <RequirementLifecycleView request={fetchRequirementLifecycle} requirementId={selectedRequirementId} />
-          </Col>
-        </Row>
+            <Row gutter={[24, 24]}>
+              <Col xs={24} xl={15}>
+                <BurndownChartCard
+                  title={burndownTitle}
+                  subtitle={burndownSubtitle}
+                  scopeType={scope}
+                  request={fetchBurndownReport}
+                />
+              </Col>
+              <Col xs={24} xl={9}>
+                <RequirementLifecycleView request={fetchRequirementLifecycle} requirementId={selectedRequirementId} />
+              </Col>
+            </Row>
 
-        <Row gutter={[24, 24]}>
-          <Col xs={24} xl={10}>
-            <TeamLoadPanel scopeType={scope} teamCode={team} request={fetchTeamLoad} />
-          </Col>
-          <Col xs={24} xl={14}>
-            <Card className="panel-card delivery-brief-card" styles={{ body: { padding: 24 } }}>
-              <div className="panel-header">
-                <div>
-                  <Title level={3} style={{ margin: 0 }}>
-                    当前推进建议
-                  </Title>
-                  <Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
-                    结合燃尽和负载视角，给出当前阶段最值得关注的操作建议。
-                  </Paragraph>
-                </div>
-                <Tag color={scope === 'ITERATION' ? 'volcano' : 'cyan'}>
-                  {scope === 'ITERATION' ? '迭代发布视角' : '研究交付视角'}
-                </Tag>
-              </div>
+            <Row gutter={[24, 24]}>
+              <Col xs={24} xl={10}>
+                <TeamLoadPanel scopeType={scope} teamCode={team} request={fetchTeamLoad} />
+              </Col>
+              <Col xs={24} xl={14}>
+                <Card className="panel-card delivery-brief-card" styles={{ body: { padding: 24 } }}>
+                  <div className="panel-header">
+                    <div>
+                      <Title level={3} style={{ margin: 0 }}>
+                        当前推进建议
+                      </Title>
+                      <Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
+                        结合燃尽和负载视角，给出当前阶段最值得关注的操作建议。
+                      </Paragraph>
+                    </div>
+                    <Tag color={scope === 'ITERATION' ? 'volcano' : 'cyan'}>
+                      {scope === 'ITERATION' ? '迭代发布视角' : '研究交付视角'}
+                    </Tag>
+                  </div>
 
-              <div className="brief-grid">
-                <div className="brief-card emphasis-card">
-                  <span>建议一</span>
-                  <strong>{scope === 'ITERATION' ? '优先拆掉 Ming 的跨项目冲突' : '优先完成压测样本扩容'}</strong>
-                  <Paragraph>
-                    {scope === 'ITERATION'
-                      ? '当前单日 200% 负载会直接挤压发布前联调窗口，建议转移一个 Beacon 开发任务到空闲成员。'
-                      : '研究结论已经接近收尾，但大样本压测仍是最终方案可信度的关键。'}
-                  </Paragraph>
-                </div>
+                  <div className="brief-grid">
+                    <div className="brief-card emphasis-card">
+                      <span>建议一</span>
+                      <strong>{scope === 'ITERATION' ? '优先拆掉 Ming 的跨项目冲突' : '优先完成压测样本扩容'}</strong>
+                      <Paragraph>
+                        {scope === 'ITERATION'
+                          ? '当前单日 200% 负载会直接挤压发布前联调窗口，建议转移一个 Beacon 开发任务到空闲成员。'
+                          : '研究结论已经接近收尾，但大样本压测仍是最终方案可信度的关键。'}
+                      </Paragraph>
+                    </div>
 
-                <div className="brief-card">
-                  <span>建议二</span>
-                  <strong>{scope === 'ITERATION' ? '把 UI / 产品前置投入下一迭代' : '尽快冻结研究结论模板'}</strong>
-                  <Paragraph>
-                    {scope === 'ITERATION'
-                      ? 'Luna 和 Helen 的负载在未来 5 个工作日明显下降，可以提前进入下一迭代需求准备。'
-                      : '结论沉淀环节若模板不先冻结，实验数据越多，后续汇总阻力越大。'}
-                  </Paragraph>
-                </div>
+                    <div className="brief-card">
+                      <span>建议二</span>
+                      <strong>{scope === 'ITERATION' ? '把 UI / 产品前置投入下一迭代' : '尽快冻结研究结论模板'}</strong>
+                      <Paragraph>
+                        {scope === 'ITERATION'
+                          ? 'Luna 和 Helen 的负载在未来 5 个工作日明显下降，可以提前进入下一迭代需求准备。'
+                          : '结论沉淀环节若模板不先冻结，实验数据越多，后续汇总阻力越大。'}
+                      </Paragraph>
+                    </div>
 
-                <div className="brief-card">
-                  <span>建议三</span>
-                  <strong>{scope === 'ITERATION' ? '保留缺陷修复缓冲 8h' : '给研究负责人保留答辩窗口'}</strong>
-                  <Paragraph>
-                    {scope === 'ITERATION'
-                      ? '当前剩余工时中，建议至少保留 8h 作为发布前缺陷修复缓冲，不建议全部压缩进开发完成率。'
-                      : '研究输出往往低估表达和复核成本，建议给结论评审前额外留半天窗口。'}
-                  </Paragraph>
-                </div>
-              </div>
-            </Card>
-          </Col>
-        </Row>
+                    <div className="brief-card">
+                      <span>建议三</span>
+                      <strong>{scope === 'ITERATION' ? '保留缺陷修复缓冲 8h' : '给研究负责人保留答辩窗口'}</strong>
+                      <Paragraph>
+                        {scope === 'ITERATION'
+                          ? '当前剩余工时中，建议至少保留 8h 作为发布前缺陷修复缓冲，不建议全部压缩进开发完成率。'
+                          : '研究输出往往低估表达和复核成本，建议给结论评审前额外留半天窗口。'}
+                      </Paragraph>
+                    </div>
+                  </div>
+                </Card>
+              </Col>
+            </Row>
+          </>
+        ) : null}
+
+        {workspaceMode === 'NOTIFICATIONS' ? <NotificationSettingsPanel /> : null}
+        {workspaceMode === 'IMPORTS' ? <ImportCenterPanel /> : null}
       </Content>
     </Layout>
   );
