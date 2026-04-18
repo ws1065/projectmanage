@@ -10,6 +10,8 @@ import java.util.List;
 
 public interface TaskService extends IService<Task> {
 
+    Task findTask(Long taskId);
+
     Task startTask(Long taskId, Long operatorId);
 
     Task completeTask(Long taskId, Long operatorId, BigDecimal actualHours, String delayReason);

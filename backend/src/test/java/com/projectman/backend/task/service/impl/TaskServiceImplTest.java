@@ -8,6 +8,7 @@ import com.projectman.backend.task.mapper.TaskMapper;
 import com.projectman.backend.task.vo.UserDailyLoadVO;
 import com.projectman.backend.user.entity.User;
 import com.projectman.backend.user.mapper.UserMapper;
+import com.projectman.backend.session.service.PermissionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +43,9 @@ class TaskServiceImplTest {
 
     @Mock
     private UserMapper userMapper;
+
+    @Mock
+    private PermissionService permissionService;
 
     @InjectMocks
     private TaskServiceImpl taskService;

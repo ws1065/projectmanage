@@ -100,9 +100,11 @@ public class PermissionService {
             permissions.add("MANAGE_PROJECTS");
             permissions.add("MANAGE_ITERATIONS");
             permissions.add("MANAGE_REQUIREMENTS");
+            permissions.add("MANAGE_TASKS");
         } else if (normalizedRoles.contains("研究负责人")) {
             permissions.add("MANAGE_ITERATIONS");
             permissions.add("MANAGE_REQUIREMENTS");
+            permissions.add("MANAGE_TASKS");
         }
 
         return new ArrayList<>(permissions);

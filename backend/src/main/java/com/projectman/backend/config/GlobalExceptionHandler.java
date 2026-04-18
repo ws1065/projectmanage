@@ -18,4 +18,13 @@ public class GlobalExceptionHandler {
                 "message", exception.getMessage()
             ));
     }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String, Object>> handleIllegalState(IllegalStateException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(Map.of(
+                "error", "BAD_STATE",
+                "message", exception.getMessage()
+            ));
+    }
 }

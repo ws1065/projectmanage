@@ -11,6 +11,7 @@ import com.projectman.backend.task.service.TaskService;
 import com.projectman.backend.task.vo.UserDailyLoadVO;
 import com.projectman.backend.user.entity.User;
 import com.projectman.backend.user.mapper.UserMapper;
+import com.projectman.backend.session.service.PermissionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,11 +41,21 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task> implements Ta
     private final TaskMapper taskMapper;
     private final CommentLogMapper commentLogMapper;
     private final UserMapper userMapper;
+    private final PermissionService permissionService;
 
-    public TaskServiceImpl(TaskMapper taskMapper, CommentLogMapper commentLogMapper, UserMapper userMapper) {
+    public TaskServiceImpl(TaskMapper taskMapper,
+                           CommentLogMapper commentLogMapper,
+                           UserMapper userMapper,
+                           PermissionService permissionService) {
         this.taskMapper = taskMapper;
         this.commentLogMapper = commentLogMapper;
         this.userMapper = userMapper;
+        this.permissionService = permissionService;
+    }
+
+    @Override
+    public Task findTask(Long taskId) {
+        return requireTask(taskId);
     }
 
     @Override
@@ -194,7 +205,10 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task> implements Ta
         if (operatorId == null) {
             throw new IllegalArgumentException("operatorId 不能为空");
         }
-        if (!Objects.equals(task.getAssigneeUserId(), operatorId)) {
+        if (Objects.equals(task.getAssigneeUserId(), operatorId)) {
+            return;
+        }
+        if (!permissionService.getCurrentUser(operatorId).getPermissions().contains("MANAGE_TASKS")) {
             throw new IllegalStateException("当前仅支持任务责任人执行开始/完成操作");
         }
     }
