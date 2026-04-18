@@ -171,6 +171,12 @@ body {
   gap: 24px;
 }
 
+.hub-grid {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr) 420px;
+  gap: 24px;
+}
+
 .config-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -537,6 +543,7 @@ body {
 
   .masthead-metrics,
   .workspace-grid,
+  .hub-grid,
   .config-form-grid,
   .filter-grid,
   .brief-grid,
