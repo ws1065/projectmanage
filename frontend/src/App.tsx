@@ -11,7 +11,7 @@ import { useState, useTransition } from 'react';
 import { BurndownChartCard } from './components/BurndownChartCard';
 import { RequirementLifecycleView } from './components/RequirementLifecycleView';
 import { TeamLoadPanel } from './components/TeamLoadPanel';
-import { mockBurndownRequest, mockLifecycleRequest, mockTeamLoadRequest } from './services/mockReportService';
+import { fetchBurndownReport, fetchRequirementLifecycle, fetchTeamLoad } from './services/reportService';
 import type { ScopeType } from './types/report';
 
 const { Content } = Layout;
@@ -184,17 +184,17 @@ export default function App() {
               title={burndownTitle}
               subtitle={burndownSubtitle}
               scopeType={scope}
-              request={mockBurndownRequest}
+              request={fetchBurndownReport}
             />
           </Col>
           <Col xs={24} xl={9}>
-            <RequirementLifecycleView request={mockLifecycleRequest} requirementId={selectedRequirementId} />
+            <RequirementLifecycleView request={fetchRequirementLifecycle} requirementId={selectedRequirementId} />
           </Col>
         </Row>
 
         <Row gutter={[24, 24]}>
           <Col xs={24} xl={10}>
-            <TeamLoadPanel scopeType={scope} teamCode={team} request={mockTeamLoadRequest} />
+            <TeamLoadPanel scopeType={scope} teamCode={team} request={fetchTeamLoad} />
           </Col>
           <Col xs={24} xl={14}>
             <Card className="panel-card delivery-brief-card" styles={{ body: { padding: 24 } }}>

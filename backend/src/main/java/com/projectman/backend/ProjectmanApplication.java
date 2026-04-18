@@ -5,7 +5,11 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-@MapperScan("com.projectman.backend")
+@MapperScan({
+    "com.projectman.backend.comment.mapper",
+    "com.projectman.backend.task.mapper",
+    "com.projectman.backend.user.mapper"
+})
 public class ProjectmanApplication {
 
     public static void main(String[] args) {

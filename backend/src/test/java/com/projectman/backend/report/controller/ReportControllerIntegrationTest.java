@@ -1,0 +1,53 @@
+package com.projectman.backend.report.controller;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@TestPropertySource(properties = {
+    "spring.datasource.url=jdbc:sqlite:./target/report-controller-test.db",
+    "spring.sql.init.mode=always"
+})
+class ReportControllerIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void shouldReturnBurndownReport() throws Exception {
+        mockMvc.perform(get("/api/reports/burndown").param("scopeType", "ITERATION"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.scopeType").value("ITERATION"))
+            .andExpect(jsonPath("$.records.length()").isNotEmpty())
+            .andExpect(jsonPath("$.phases.length()").isNotEmpty());
+    }
+
+    @Test
+    void shouldReturnRequirementLifecycle() throws Exception {
+        mockMvc.perform(get("/api/requirements/10101/lifecycle"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.requirementId").value(10101))
+            .andExpect(jsonPath("$.items.length()").isNotEmpty())
+            .andExpect(jsonPath("$.focusTasks.length()").isNotEmpty());
+    }
+
+    @Test
+    void shouldReturnTeamLoadSnapshot() throws Exception {
+        mockMvc.perform(get("/api/reports/team-load")
+                .param("scopeType", "ITERATION")
+                .param("teamCode", "phoenix-core"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.teamCode").value("phoenix-core"))
+            .andExpect(jsonPath("$.members.length()").isNotEmpty())
+            .andExpect(jsonPath("$.calendar.length()").isNotEmpty());
+    }
+}
