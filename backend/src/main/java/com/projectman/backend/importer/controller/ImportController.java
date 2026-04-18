@@ -6,6 +6,11 @@ import com.projectman.backend.importer.vo.ImportAdapterVO;
 import com.projectman.backend.importer.vo.ImportBatchVO;
 import com.projectman.backend.importer.vo.ImportExecutionVO;
 import com.projectman.backend.importer.vo.ImportPreviewVO;
+import com.projectman.backend.importer.vo.ImportTemplatePayload;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,6 +38,15 @@ public class ImportController {
     @GetMapping("/batches")
     public List<ImportBatchVO> listBatches() {
         return importService.listBatches();
+    }
+
+    @GetMapping("/template")
+    public ResponseEntity<ByteArrayResource> downloadTemplate(@RequestParam ImportSourceType sourceType) throws Exception {
+        ImportTemplatePayload payload = importService.loadTemplate(sourceType);
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + payload.getFileName() + "\"")
+            .contentType(MediaType.parseMediaType(payload.getContentType()))
+            .body(new ByteArrayResource(payload.getContent()));
     }
 
     @PostMapping("/preview")

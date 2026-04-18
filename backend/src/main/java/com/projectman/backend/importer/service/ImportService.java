@@ -7,12 +7,16 @@ import com.projectman.backend.importer.vo.ImportBatchVO;
 import com.projectman.backend.importer.vo.ImportExecutionVO;
 import com.projectman.backend.importer.vo.ImportPreviewRowVO;
 import com.projectman.backend.importer.vo.ImportPreviewVO;
+import com.projectman.backend.importer.vo.ImportTemplatePayload;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -69,6 +73,57 @@ public class ImportService {
             .setErrorMessage(rs.getString("error_message"))
             .setCreatedAt(rs.getString("created_at"))
             .setUpdatedAt(rs.getString("updated_at")));
+    }
+
+    public ImportTemplatePayload loadTemplate(ImportSourceType sourceType) throws Exception {
+        return switch (sourceType) {
+            case EXCEL -> buildExcelTemplate();
+            case GIT -> new ImportTemplatePayload()
+                .setFileName("git-import-template.json")
+                .setContentType("application/json")
+                .setContent("""
+                    [
+                      {
+                        "projectName": "Phoenix",
+                        "iterationName": "Phoenix 2.4.0",
+                        "requirementTitle": "Git 导入的需求",
+                        "requirementType": "PRODUCT",
+                        "taskTitle": "Git 导入任务",
+                        "taskType": "DEV_TASK",
+                        "assignee": "Ming",
+                        "collaboratorRole": "开发",
+                        "estimatedHours": 6,
+                        "plannedStartTime": "2026-04-21 09:00:00",
+                        "plannedEndTime": "2026-04-21 18:00:00",
+                        "priority": 2,
+                        "description": "来自 Git 导出的结构化任务",
+                        "sourceSystem": "GIT",
+                        "externalId": "git-task-template-001"
+                      }
+                    ]
+                    """.getBytes(StandardCharsets.UTF_8));
+            case ZENTAO -> new ImportTemplatePayload()
+                .setFileName("zentao-adapter-template.json")
+                .setContentType("application/json")
+                .setContent("""
+                    {
+                      "version": "please-fill-zentao-version",
+                      "notes": "禅道不同版本表结构不稳定，请按版本单独实现适配器。",
+                      "suggested_fields": [
+                        "projectName",
+                        "iterationName",
+                        "requirementTitle",
+                        "taskTitle",
+                        "taskType",
+                        "assignee",
+                        "estimatedHours",
+                        "plannedStartTime",
+                        "plannedEndTime",
+                        "externalId"
+                      ]
+                    }
+                    """.getBytes(StandardCharsets.UTF_8));
+        };
     }
 
     public ImportPreviewVO preview(ImportSourceType sourceType, MultipartFile file) throws Exception {
@@ -173,6 +228,41 @@ public class ImportService {
             throw new IllegalArgumentException("未找到导入适配器: " + sourceType);
         }
         return adapter;
+    }
+
+    private ImportTemplatePayload buildExcelTemplate() throws Exception {
+        try (XSSFWorkbook workbook = new XSSFWorkbook(); ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+            var sheet = workbook.createSheet("导入模板");
+            var header = sheet.createRow(0);
+            String[] headers = {
+                "项目名称", "迭代名称或研究周期名称", "Requirement 标题", "Requirement 类型", "Task 标题", "Task 类型",
+                "责任人", "协作角色", "预估工时", "计划开始时间", "计划结束时间", "优先级", "描述", "来源系统标识", "来源单号或外部 ID"
+            };
+            for (int i = 0; i < headers.length; i++) {
+                header.createCell(i).setCellValue(headers[i]);
+            }
+            var row = sheet.createRow(1);
+            row.createCell(0).setCellValue("Phoenix");
+            row.createCell(1).setCellValue("Phoenix 2.4.0");
+            row.createCell(2).setCellValue("Excel 导入的需求");
+            row.createCell(3).setCellValue("PRODUCT");
+            row.createCell(4).setCellValue("Excel 导入任务");
+            row.createCell(5).setCellValue("DEV_TASK");
+            row.createCell(6).setCellValue("Ming");
+            row.createCell(7).setCellValue("开发");
+            row.createCell(8).setCellValue("8");
+            row.createCell(9).setCellValue("2026-04-21 09:00:00");
+            row.createCell(10).setCellValue("2026-04-22 18:00:00");
+            row.createCell(11).setCellValue("2");
+            row.createCell(12).setCellValue("Excel 批量导入示例");
+            row.createCell(13).setCellValue("EXCEL");
+            row.createCell(14).setCellValue("excel-task-template-001");
+            workbook.write(outputStream);
+            return new ImportTemplatePayload()
+                .setFileName("excel-import-template.xlsx")
+                .setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .setContent(outputStream.toByteArray());
+        }
     }
 
     private void createBatch(String batchNo, ImportSourceType sourceType, String fileName, int totalCount, Long operatorUserId) {

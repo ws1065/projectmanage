@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,6 +44,13 @@ class ImportControllerIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").isNotEmpty())
             .andExpect(jsonPath("$[0].batchNo").isNotEmpty());
+    }
+
+    @Test
+    void shouldDownloadExcelTemplate() throws Exception {
+        mockMvc.perform(get("/api/imports/template").param("sourceType", "EXCEL"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("excel-import-template.xlsx")));
     }
 
     @Test

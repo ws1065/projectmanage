@@ -12,7 +12,7 @@ import {
 } from 'antd';
 import type { UploadFile } from 'antd/es/upload/interface';
 import { useEffect, useMemo, useState } from 'react';
-import { executeImport, fetchImportAdapters, fetchImportBatches, previewImport } from '../services/importService';
+import { downloadImportTemplate, executeImport, fetchImportAdapters, fetchImportBatches, previewImport } from '../services/importService';
 import type { ImportAdapter, ImportBatch, ImportExecutionResult, ImportPreview } from '../types/operations';
 
 const { Paragraph, Text, Title } = Typography;
@@ -96,6 +96,23 @@ export function ImportCenterPanel() {
     }
   }
 
+  async function handleDownloadTemplate() {
+    try {
+      const blob = await downloadImportTemplate(selectedSourceType);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${selectedSourceType.toLowerCase()}-import-template${selectedSourceType === 'EXCEL' ? '.xlsx' : '.json'}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      apiMessage.success('模板已开始下载');
+    } catch (error) {
+      apiMessage.error(error instanceof Error ? error.message : '模板下载失败');
+    }
+  }
+
   return (
     <div className="workspace-stack">
       {contextHolder}
@@ -168,6 +185,9 @@ export function ImportCenterPanel() {
                 </Paragraph>
               </div>
               <Space>
+                <Button onClick={() => void handleDownloadTemplate()}>
+                  下载模板
+                </Button>
                 <Button onClick={() => void handlePreview()} loading={previewing}>
                   预览
                 </Button>
@@ -201,7 +221,7 @@ export function ImportCenterPanel() {
               <Alert
                 type="info"
                 showIcon
-                message="建议先做预览，再执行导入。对于禅道适配器，当前仅保留扩展接口。"
+                message="建议先下载模板，再做预览和执行。对于禅道适配器，当前仅保留扩展接口。"
               />
             )}
           </Space>

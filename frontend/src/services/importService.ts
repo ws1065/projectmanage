@@ -10,6 +10,14 @@ export async function fetchImportBatches(): Promise<ImportBatch[]> {
   return fetchJson<ImportBatch[]>(`${API_BASE_URL}/imports/batches`);
 }
 
+export async function downloadImportTemplate(sourceType: string): Promise<Blob> {
+  const response = await fetch(`${API_BASE_URL}/imports/template?sourceType=${sourceType}`);
+  if (!response.ok) {
+    throw new Error((await response.text()) || `请求失败: ${response.status}`);
+  }
+  return response.blob();
+}
+
 export async function previewImport(sourceType: string, file: File): Promise<ImportPreview> {
   const formData = new FormData();
   formData.append('file', file);
