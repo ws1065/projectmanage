@@ -1,4 +1,4 @@
-import type { NotificationConfig, ReminderCandidate } from '../types/operations';
+import type { NotificationConfig, ReminderCandidate, ReminderDispatchResult } from '../types/operations';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
@@ -25,6 +25,20 @@ export async function fetchReminderPreview(at?: string): Promise<ReminderCandida
   const queryString = params.toString();
   return fetchJson<ReminderCandidate[]>(
     `${API_BASE_URL}/notifications/reminders/preview${queryString ? `?${queryString}` : ''}`
+  );
+}
+
+export async function dispatchReminders(at?: string): Promise<ReminderDispatchResult> {
+  const params = new URLSearchParams();
+  if (at) {
+    params.set('at', at);
+  }
+  const queryString = params.toString();
+  return fetchJson<ReminderDispatchResult>(
+    `${API_BASE_URL}/notifications/reminders/dispatch${queryString ? `?${queryString}` : ''}`,
+    {
+      method: 'POST'
+    }
   );
 }
 

@@ -65,4 +65,14 @@ class NotificationControllerIntegrationTest {
             .andExpect(jsonPath("$.length()").isNotEmpty())
             .andExpect(jsonPath("$[0].title").isNotEmpty());
     }
+
+    @Test
+    void shouldDispatchReminders() throws Exception {
+        mockMvc.perform(post("/api/notifications/reminders/dispatch")
+                .param("at", "2026-04-18 12:00:00"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalCandidates").isNumber())
+            .andExpect(jsonPath("$.dispatchedCount").isNumber())
+            .andExpect(jsonPath("$.summary").isNotEmpty());
+    }
 }

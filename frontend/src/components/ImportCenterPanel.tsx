@@ -12,8 +12,8 @@ import {
 } from 'antd';
 import type { UploadFile } from 'antd/es/upload/interface';
 import { useEffect, useMemo, useState } from 'react';
-import { executeImport, fetchImportAdapters, previewImport } from '../services/importService';
-import type { ImportAdapter, ImportExecutionResult, ImportPreview } from '../types/operations';
+import { executeImport, fetchImportAdapters, fetchImportBatches, previewImport } from '../services/importService';
+import type { ImportAdapter, ImportBatch, ImportExecutionResult, ImportPreview } from '../types/operations';
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -23,6 +23,7 @@ export function ImportCenterPanel() {
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [execution, setExecution] = useState<ImportExecutionResult | null>(null);
+  const [batches, setBatches] = useState<ImportBatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [previewing, setPreviewing] = useState(false);
   const [executing, setExecuting] = useState(false);
@@ -41,7 +42,9 @@ export function ImportCenterPanel() {
     setLoading(true);
     try {
       const response = await fetchImportAdapters();
+      const batchResponse = await fetchImportBatches();
       setAdapters(response);
+      setBatches(batchResponse);
       if (response.length > 0) {
         setSelectedSourceType(response[0].sourceType);
       }
@@ -84,6 +87,8 @@ export function ImportCenterPanel() {
       apiMessage.success(response.message);
       const previewResponse = await previewImport(selectedSourceType, file);
       setPreview(previewResponse);
+      const batchResponse = await fetchImportBatches();
+      setBatches(batchResponse);
     } catch (error) {
       apiMessage.error(error instanceof Error ? error.message : '导入执行失败');
     } finally {
@@ -252,6 +257,42 @@ export function ImportCenterPanel() {
             />
           </>
         )}
+      </Card>
+
+      <Card className="panel-card" styles={{ body: { padding: 24 } }}>
+        <div className="panel-header">
+          <div>
+            <Title level={4} style={{ margin: 0 }}>
+              最近批次
+            </Title>
+            <Paragraph type="secondary" style={{ margin: '6px 0 0' }}>
+              展示最近导入执行的批次状态和结果摘要。
+            </Paragraph>
+          </div>
+        </div>
+
+        <List
+          split={false}
+          dataSource={batches}
+          renderItem={(batch) => (
+            <List.Item className="config-list-item">
+              <div>
+                <strong>{batch.batchNo}</strong>
+                <Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
+                  {batch.sourceSystem} / {batch.fileName ?? '无文件名'} / {batch.createdAt}
+                </Paragraph>
+                {batch.errorMessage ? <Text type="danger">{batch.errorMessage}</Text> : null}
+              </div>
+              <Space wrap>
+                <Tag color={batch.status === 'SUCCESS' ? 'success' : batch.status === 'FAILED' ? 'error' : 'default'}>
+                  {batch.status}
+                </Tag>
+                <Tag>成功 {batch.successCount}</Tag>
+                <Tag>失败 {batch.failureCount}</Tag>
+              </Space>
+            </List.Item>
+          )}
+        />
       </Card>
     </div>
   );

@@ -29,6 +29,14 @@ export interface ReminderCandidate {
   message: string;
 }
 
+export interface ReminderDispatchResult {
+  totalCandidates: number;
+  dispatchedCount: number;
+  channels: string[];
+  executedAt: string;
+  summary: string;
+}
+
 export interface ImportAdapter {
   sourceType: 'EXCEL' | 'GIT' | 'ZENTAO';
   displayName: string;
@@ -64,4 +72,18 @@ export interface ImportExecutionResult {
   successCount: number;
   failureCount: number;
   message: string;
+}
+
+export interface ImportBatch {
+  id: number;
+  sourceSystem: string;
+  batchNo: string;
+  fileName: string;
+  status: string;
+  totalCount: number;
+  successCount: number;
+  failureCount: number;
+  errorMessage?: string | null;
+  createdAt: string;
+  updatedAt: string;
 }

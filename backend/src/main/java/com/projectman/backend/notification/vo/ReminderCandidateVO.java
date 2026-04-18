@@ -23,6 +23,8 @@ public class ReminderCandidateVO {
 
     private String owner;
 
+    private String recipient;
+
     private String scopeName;
 
     private String reminderType;

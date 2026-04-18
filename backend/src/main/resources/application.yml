@@ -19,3 +19,11 @@ mybatis-plus:
 
 server:
   port: 8080
+
+notification:
+  dispatch:
+    enabled: false
+    cron: "0 */30 * * * *"
+  channels:
+    dingtalk:
+      webhook:

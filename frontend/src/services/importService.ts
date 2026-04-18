@@ -1,9 +1,13 @@
-import type { ImportAdapter, ImportExecutionResult, ImportPreview } from '../types/operations';
+import type { ImportAdapter, ImportBatch, ImportExecutionResult, ImportPreview } from '../types/operations';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
 export async function fetchImportAdapters(): Promise<ImportAdapter[]> {
   return fetchJson<ImportAdapter[]>(`${API_BASE_URL}/imports/adapters`);
+}
+
+export async function fetchImportBatches(): Promise<ImportBatch[]> {
+  return fetchJson<ImportBatch[]>(`${API_BASE_URL}/imports/batches`);
 }
 
 export async function previewImport(sourceType: string, file: File): Promise<ImportPreview> {

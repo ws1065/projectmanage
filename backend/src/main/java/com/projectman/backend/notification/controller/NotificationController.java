@@ -4,6 +4,7 @@ import com.projectman.backend.notification.dto.NotificationConfigUpsertRequest;
 import com.projectman.backend.notification.service.NotificationService;
 import com.projectman.backend.notification.vo.NotificationConfigVO;
 import com.projectman.backend.notification.vo.ReminderCandidateVO;
+import com.projectman.backend.notification.vo.ReminderDispatchResultVO;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,5 +42,13 @@ public class NotificationController {
         @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime at
     ) {
         return notificationService.previewReminders(at);
+    }
+
+    @PostMapping("/reminders/dispatch")
+    public ReminderDispatchResultVO dispatchReminders(
+        @RequestParam(required = false)
+        @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime at
+    ) {
+        return notificationService.dispatchReminders(at);
     }
 }

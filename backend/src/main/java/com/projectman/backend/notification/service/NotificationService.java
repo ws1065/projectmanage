@@ -3,9 +3,16 @@ package com.projectman.backend.notification.service;
 import com.projectman.backend.notification.dto.NotificationConfigUpsertRequest;
 import com.projectman.backend.notification.vo.NotificationConfigVO;
 import com.projectman.backend.notification.vo.ReminderCandidateVO;
+import com.projectman.backend.notification.vo.ReminderDispatchResultVO;
+import com.projectman.backend.notification.service.sender.LoggingReminderSender;
+import com.projectman.backend.notification.service.sender.ReminderSender;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -13,17 +20,31 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class NotificationService {
 
+    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final JdbcTemplate jdbcTemplate;
+    private final Map<String, ReminderSender> reminderSenders;
+    private final LoggingReminderSender loggingReminderSender;
+    private final boolean dispatchEnabled;
 
-    public NotificationService(JdbcTemplate jdbcTemplate) {
+    public NotificationService(JdbcTemplate jdbcTemplate,
+                               List<ReminderSender> reminderSenders,
+                               LoggingReminderSender loggingReminderSender,
+                               @Value("${notification.dispatch.enabled:false}") boolean dispatchEnabled) {
         this.jdbcTemplate = jdbcTemplate;
+        this.reminderSenders = reminderSenders.stream().collect(Collectors.toMap(ReminderSender::channel, sender -> sender, (left, right) -> left));
+        this.loggingReminderSender = loggingReminderSender;
+        this.dispatchEnabled = dispatchEnabled;
     }
 
     public List<NotificationConfigVO> listConfigs() {
@@ -128,6 +149,8 @@ public class NotificationService {
                    t.status,
                    t.planned_end_time,
                    COALESCE(u.display_name, '未分配') AS owner_name,
+                   u.email,
+                   u.ding_talk_user_id,
                    p.project_name,
                    i.iteration_name
             FROM task t
@@ -148,6 +171,8 @@ public class NotificationService {
             rs.getString("status"),
             LocalDateTime.parse(rs.getString("planned_end_time"), DATE_TIME_FORMATTER),
             rs.getString("owner_name"),
+            rs.getString("email"),
+            rs.getString("ding_talk_user_id"),
             rs.getString("project_name"),
             rs.getString("iteration_name")
         ));
@@ -173,6 +198,7 @@ public class NotificationService {
                     .setTargetId(task.id())
                     .setTitle(task.title())
                     .setOwner(task.ownerName())
+                    .setRecipient(resolveRecipient(config.getChannel(), task))
                     .setScopeName(task.projectName() + " / " + task.iterationName())
                     .setReminderType(reminderType.name())
                     .setPlannedEndTime(task.plannedEndTime().format(DATE_TIME_FORMATTER))
@@ -184,6 +210,34 @@ public class NotificationService {
         return candidates.stream()
             .sorted(Comparator.comparing(ReminderCandidateVO::getReminderType).thenComparing(ReminderCandidateVO::getPlannedEndTime))
             .toList();
+    }
+
+    public ReminderDispatchResultVO dispatchReminders(LocalDateTime at) {
+        List<ReminderCandidateVO> candidates = previewReminders(at);
+        int dispatchedCount = 0;
+        Set<String> channels = new LinkedHashSet<>();
+        for (Map.Entry<String, List<ReminderCandidateVO>> entry : candidates.stream().collect(Collectors.groupingBy(ReminderCandidateVO::getChannel)).entrySet()) {
+            String channel = entry.getKey();
+            ReminderSender sender = reminderSenders.getOrDefault(channel, loggingReminderSender);
+            dispatchedCount += sender.send(entry.getValue());
+            channels.add(channel);
+        }
+
+        return new ReminderDispatchResultVO()
+            .setTotalCandidates(candidates.size())
+            .setDispatchedCount(dispatchedCount)
+            .setChannels(new ArrayList<>(channels))
+            .setExecutedAt((at == null ? LocalDateTime.now() : at).format(DATE_TIME_FORMATTER))
+            .setSummary(candidates.isEmpty() ? "当前没有可分发的提醒。" : "已完成提醒分发执行。");
+    }
+
+    @Scheduled(cron = "${notification.dispatch.cron:0 */30 * * * *}")
+    public void scheduledDispatch() {
+        if (!dispatchEnabled) {
+            return;
+        }
+        ReminderDispatchResultVO result = dispatchReminders(LocalDateTime.now());
+        log.info("scheduled reminder dispatch finished: candidates={}, dispatched={}", result.getTotalCandidates(), result.getDispatchedCount());
     }
 
     private ReminderType resolveReminderType(LocalDateTime effectiveTime, LocalDateTime plannedEndTime, Duration offset) {
@@ -221,6 +275,14 @@ public class NotificationService {
         }
         long hours = Math.max(1, dueInMinutes / 60);
         return "任务「" + task.title() + "」将在约 " + hours + " 小时后到期，请提前关注。";
+    }
+
+    private String resolveRecipient(String channel, TaskReminderRow task) {
+        return switch (channel) {
+            case "EMAIL" -> task.email();
+            case "DINGTALK" -> task.dingTalkUserId();
+            default -> task.email() != null ? task.email() : task.dingTalkUserId();
+        };
     }
 
     private NotificationConfigVO findConfig(Long id) {
@@ -282,6 +344,8 @@ public class NotificationService {
                                    String status,
                                    LocalDateTime plannedEndTime,
                                    String ownerName,
+                                   String email,
+                                   String dingTalkUserId,
                                    String projectName,
                                    String iterationName) {
     }

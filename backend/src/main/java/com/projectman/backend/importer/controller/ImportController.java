@@ -3,6 +3,7 @@ package com.projectman.backend.importer.controller;
 import com.projectman.backend.importer.enums.ImportSourceType;
 import com.projectman.backend.importer.service.ImportService;
 import com.projectman.backend.importer.vo.ImportAdapterVO;
+import com.projectman.backend.importer.vo.ImportBatchVO;
 import com.projectman.backend.importer.vo.ImportExecutionVO;
 import com.projectman.backend.importer.vo.ImportPreviewVO;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +28,11 @@ public class ImportController {
     @GetMapping("/adapters")
     public List<ImportAdapterVO> listAdapters() {
         return importService.listAdapters();
+    }
+
+    @GetMapping("/batches")
+    public List<ImportBatchVO> listBatches() {
+        return importService.listBatches();
     }
 
     @PostMapping("/preview")

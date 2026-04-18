@@ -38,6 +38,14 @@ class ImportControllerIntegrationTest {
     }
 
     @Test
+    void shouldListImportBatches() throws Exception {
+        mockMvc.perform(get("/api/imports/batches"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").isNotEmpty())
+            .andExpect(jsonPath("$[0].batchNo").isNotEmpty());
+    }
+
+    @Test
     void shouldPreviewExcelImport() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
             "file",

@@ -15,8 +15,8 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
-import { fetchNotificationConfigs, fetchReminderPreview, saveNotificationConfig } from '../services/notificationService';
-import type { NotificationConfig, ReminderCandidate } from '../types/operations';
+import { dispatchReminders, fetchNotificationConfigs, fetchReminderPreview, saveNotificationConfig } from '../services/notificationService';
+import type { NotificationConfig, ReminderCandidate, ReminderDispatchResult } from '../types/operations';
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -42,6 +42,8 @@ export function NotificationSettingsPanel() {
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedConfigId, setSelectedConfigId] = useState<number | null>(null);
+  const [dispatching, setDispatching] = useState(false);
+  const [dispatchResult, setDispatchResult] = useState<ReminderDispatchResult | null>(null);
   const [apiMessage, contextHolder] = message.useMessage();
 
   const selectedConfig = useMemo(
@@ -103,6 +105,20 @@ export function NotificationSettingsPanel() {
       apiMessage.error(error instanceof Error ? error.message : '提醒预览刷新失败');
     } finally {
       setRefreshing(false);
+    }
+  }
+
+  async function handleDispatch() {
+    setDispatching(true);
+    try {
+      const result = await dispatchReminders(dayjs().format('YYYY-MM-DD HH:mm:ss'));
+      setDispatchResult(result);
+      apiMessage.success(result.summary);
+      await handleRefreshPreview();
+    } catch (error) {
+      apiMessage.error(error instanceof Error ? error.message : '提醒分发失败');
+    } finally {
+      setDispatching(false);
     }
   }
 
@@ -268,10 +284,24 @@ export function NotificationSettingsPanel() {
               以当前时间点为基准，展示会被提醒规则命中的任务。
             </Paragraph>
           </div>
-          <Button onClick={() => void handleRefreshPreview()} loading={refreshing}>
-            刷新预览
-          </Button>
+          <Space>
+            <Button onClick={() => void handleRefreshPreview()} loading={refreshing}>
+              刷新预览
+            </Button>
+            <Button type="primary" onClick={() => void handleDispatch()} loading={dispatching}>
+              执行分发
+            </Button>
+          </Space>
         </div>
+
+        {dispatchResult ? (
+          <Alert
+            type="success"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={`${dispatchResult.summary} 候选 ${dispatchResult.totalCandidates} 条，实际处理 ${dispatchResult.dispatchedCount} 条。`}
+          />
+        ) : null}
 
         {reminders.length === 0 ? (
           <Alert type="info" showIcon message="当前没有命中的提醒候选。" />

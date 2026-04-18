@@ -3,6 +3,7 @@ package com.projectman.backend.importer.service;
 import com.projectman.backend.importer.enums.ImportSourceType;
 import com.projectman.backend.importer.model.ImportRowDraft;
 import com.projectman.backend.importer.vo.ImportAdapterVO;
+import com.projectman.backend.importer.vo.ImportBatchVO;
 import com.projectman.backend.importer.vo.ImportExecutionVO;
 import com.projectman.backend.importer.vo.ImportPreviewRowVO;
 import com.projectman.backend.importer.vo.ImportPreviewVO;
@@ -47,6 +48,27 @@ public class ImportService {
                     case ZENTAO -> "当前仅预留禅道适配接口。";
                 }))
             .toList();
+    }
+
+    public List<ImportBatchVO> listBatches() {
+        return jdbcTemplate.query("""
+            SELECT id, source_system, batch_no, file_name, status, total_count, success_count, failure_count,
+                   error_message, created_at, updated_at
+            FROM import_batch
+            ORDER BY created_at DESC, id DESC
+            LIMIT 20
+            """, (rs, rowNum) -> new ImportBatchVO()
+            .setId(rs.getLong("id"))
+            .setSourceSystem(rs.getString("source_system"))
+            .setBatchNo(rs.getString("batch_no"))
+            .setFileName(rs.getString("file_name"))
+            .setStatus(rs.getString("status"))
+            .setTotalCount(rs.getInt("total_count"))
+            .setSuccessCount(rs.getInt("success_count"))
+            .setFailureCount(rs.getInt("failure_count"))
+            .setErrorMessage(rs.getString("error_message"))
+            .setCreatedAt(rs.getString("created_at"))
+            .setUpdatedAt(rs.getString("updated_at")));
     }
 
     public ImportPreviewVO preview(ImportSourceType sourceType, MultipartFile file) throws Exception {
