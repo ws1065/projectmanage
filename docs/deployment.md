@@ -28,6 +28,8 @@ flowchart TD
 - 可选：`sqlite3`
 - 可选：SMTP 服务
 - 可选：钉钉机器人 webhook
+- 可选：Docker 24+
+- 可选：Docker Compose v2
 
 ## 3. 构建步骤
 
@@ -56,6 +58,12 @@ Jar 位置：
 
 - `backend/target/backend-0.0.1-SNAPSHOT.jar`
 
+### 3.3 一键构建脚本
+
+```bash
+bash scripts/deploy/build-release.sh
+```
+
 ## 4. 数据初始化
 
 方式 1：使用脚本初始化
@@ -83,7 +91,38 @@ java -jar target/backend-0.0.1-SNAPSHOT.jar
 
 - `8080`
 
-## 6. Nginx 配置示例
+## 6. Docker / Compose 部署
+
+### 6.1 直接启动应用
+
+```bash
+docker compose up -d --build
+```
+
+默认访问地址：
+
+- 前端：`http://localhost:8088`
+- 后端：`http://localhost:8080`
+
+### 6.2 启动应用与监控
+
+```bash
+docker compose --profile monitoring up -d --build
+```
+
+监控地址：
+
+- Prometheus：`http://localhost:9090`
+- Alertmanager：`http://localhost:9093`
+
+### 6.3 自动化部署脚本
+
+```bash
+bash scripts/deploy/deploy-compose.sh
+bash scripts/deploy/deploy-compose.sh monitoring
+```
+
+## 7. Nginx 配置示例
 
 ```nginx
 server {
@@ -107,7 +146,7 @@ server {
 }
 ```
 
-## 7. systemd 配置示例
+## 8. systemd 配置示例
 
 ```ini
 [Unit]
@@ -127,7 +166,7 @@ User=www-data
 WantedBy=multi-user.target
 ```
 
-## 8. 提醒通道配置
+## 9. 提醒通道配置
 
 ### 8.1 邮件
 
@@ -169,7 +208,17 @@ notification:
 
 - `enabled=false` 时只支持手动分发和预览，不做定时扫描
 
-## 9. 升级与回滚建议
+### 9.4 通道可用性验证
+
+部署后可直接访问：
+
+```bash
+curl http://127.0.0.1:8080/api/notifications/channels/status
+curl "http://127.0.0.1:8080/api/notifications/channels/verify?channel=EMAIL"
+curl "http://127.0.0.1:8080/api/notifications/channels/verify?channel=DINGTALK"
+```
+
+## 10. 升级与回滚建议
 
 升级前建议：
 
@@ -184,7 +233,7 @@ notification:
 3. 恢复旧版 SQLite 数据文件
 4. 恢复旧版 `dist/`
 
-## 10. 部署检查清单
+## 11. 部署检查清单
 
 - 前端 `dist/` 已构建
 - 后端 Jar 已构建
@@ -193,4 +242,7 @@ notification:
 - Nginx 反向代理已配置
 - `/api/session/me` 可访问
 - `/api/reports/burndown` 可访问
+- `/actuator/health` 可访问
+- `/actuator/prometheus` 可访问
 - 如需提醒外发，SMTP / webhook 已配置
+- 如使用 Docker Compose，`docker compose ps` 显示服务健康

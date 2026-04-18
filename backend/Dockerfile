@@ -1,0 +1,20 @@
+FROM maven:3.9.9-eclipse-temurin-17 AS build
+WORKDIR /workspace
+
+COPY pom.xml .
+RUN mvn -q -DskipTests dependency:go-offline
+
+COPY src ./src
+RUN mvn -q -DskipTests package
+
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /opt/projectman
+
+RUN apk add --no-cache curl
+
+COPY --from=build /workspace/target/*.jar /opt/projectman/app.jar
+RUN mkdir -p /opt/projectman/data
+
+EXPOSE 8080
+
+ENTRYPOINT ["java","-jar","/opt/projectman/app.jar"]

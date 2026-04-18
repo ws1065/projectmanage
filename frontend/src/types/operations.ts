@@ -37,6 +37,19 @@ export interface ReminderDispatchResult {
   summary: string;
 }
 
+export interface NotificationChannelStatus {
+  channel: 'EMAIL' | 'DINGTALK';
+  configured: boolean;
+  dispatchEnabled: boolean;
+  message: string;
+}
+
+export interface NotificationChannelVerify {
+  channel: 'EMAIL' | 'DINGTALK';
+  available: boolean;
+  message: string;
+}
+
 export interface ImportAdapter {
   sourceType: 'EXCEL' | 'GIT' | 'ZENTAO';
   displayName: string;

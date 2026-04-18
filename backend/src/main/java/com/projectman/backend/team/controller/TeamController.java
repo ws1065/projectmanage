@@ -5,6 +5,7 @@ import com.projectman.backend.management.service.ManagementMutationService;
 import com.projectman.backend.management.service.ManagementQueryService;
 import com.projectman.backend.management.vo.MutationResultVO;
 import com.projectman.backend.management.vo.TeamOverviewVO;
+import com.projectman.backend.session.service.PermissionService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -21,15 +22,19 @@ public class TeamController {
 
     private final ManagementQueryService managementQueryService;
     private final ManagementMutationService managementMutationService;
+    private final PermissionService permissionService;
 
     public TeamController(ManagementQueryService managementQueryService,
-                          ManagementMutationService managementMutationService) {
+                          ManagementMutationService managementMutationService,
+                          PermissionService permissionService) {
         this.managementQueryService = managementQueryService;
         this.managementMutationService = managementMutationService;
+        this.permissionService = permissionService;
     }
 
     @GetMapping("/overview")
-    public List<TeamOverviewVO> listTeams() {
+    public List<TeamOverviewVO> listTeams(@RequestHeader(value = "X-User-Id", required = false) Long actorId) {
+        permissionService.assertPermission(actorId, "VIEW_MANAGEMENT");
         return managementQueryService.listTeams();
     }
 

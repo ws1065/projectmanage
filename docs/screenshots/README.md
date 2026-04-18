@@ -1,70 +1,34 @@
-# Screenshots Guide
+# Screenshots
 
-当前仓库没有真实截图文件，这里提供截图占位建议，方便后续补充图文说明。
+当前目录已包含真实页面截图，来自本地启动后的实际界面。
 
-## 建议截图列表
-
-建议把截图文件放在：
-
-- `docs/screenshots/`
-
-建议文件名：
+## 已有截图
 
 - `dashboard-overview.png`
 - `management-workspace.png`
+- `requirement-hub.png`
 - `task-workspace.png`
 - `notification-settings.png`
 - `import-center.png`
+- `audit-export.png`
 
-## 建议截图内容
-
-### 1. dashboard-overview.png
-
-建议包含：
-
-- 燃尽图
-- 生命周期视图
-- 团队负载热力图
-
-### 2. management-workspace.png
-
-建议包含：
-
-- 团队页
-- 项目 / 迭代页
-- 需求列表页
-
-### 3. task-workspace.png
-
-建议包含：
-
-- 任务列表
-- 新建任务抽屉
-- 完成任务弹窗
-
-### 4. notification-settings.png
-
-建议包含：
-
-- 提醒规则列表
-- 提醒规则表单
-- 提醒候选预览
-
-### 5. import-center.png
-
-建议包含：
-
-- 导入源列表
-- 上传区域
-- 预览表格
-- 批次历史
-
-## README 中建议引用方式
-
-后续补图后，可以在 README 中加入：
+## 推荐引用方式
 
 ```md
 ![交付观测台](./docs/screenshots/dashboard-overview.png)
 ![基础管理工作区](./docs/screenshots/management-workspace.png)
+![需求协同工作区](./docs/screenshots/requirement-hub.png)
 ![任务工作区](./docs/screenshots/task-workspace.png)
+![提醒配置中心](./docs/screenshots/notification-settings.png)
+![导入中心](./docs/screenshots/import-center.png)
+![审计与导出工作区](./docs/screenshots/audit-export.png)
+```
+
+## 重新生成
+
+在前后端本地启动后执行：
+
+```bash
+cd frontend
+npm run capture:screenshots
 ```

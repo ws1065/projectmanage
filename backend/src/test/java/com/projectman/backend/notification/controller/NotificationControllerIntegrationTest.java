@@ -67,6 +67,25 @@ class NotificationControllerIntegrationTest {
     }
 
     @Test
+    void shouldReturnNotificationChannelStatus() throws Exception {
+        mockMvc.perform(get("/api/notifications/channels/status")
+                .header("X-User-Id", "11"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].channel").isNotEmpty());
+    }
+
+    @Test
+    void shouldVerifyNotificationChannel() throws Exception {
+        mockMvc.perform(get("/api/notifications/channels/verify")
+                .header("X-User-Id", "11")
+                .param("channel", "EMAIL"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.channel").value("EMAIL"))
+            .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    @Test
     void shouldDispatchReminders() throws Exception {
         mockMvc.perform(post("/api/notifications/reminders/dispatch")
                 .param("at", "2026-04-18 12:00:00"))

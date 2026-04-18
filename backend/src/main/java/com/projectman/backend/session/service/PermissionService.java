@@ -92,19 +92,49 @@ public class PermissionService {
 
     private List<String> buildPermissions(SessionActorVO actor) {
         Set<String> permissions = new LinkedHashSet<>();
-        permissions.add("VIEW_MANAGEMENT");
+        permissions.add("VIEW_DASHBOARD");
+        permissions.add("VIEW_REQUIREMENTS");
+        permissions.add("VIEW_TASKS");
 
         String normalizedRoles = actor.getRoles() == null ? "" : actor.getRoles();
-        if ("helen".equalsIgnoreCase(actor.getUsername()) || normalizedRoles.contains("产品经理")) {
+        boolean isProductManager = "helen".equalsIgnoreCase(actor.getUsername()) || normalizedRoles.contains("产品经理");
+        boolean isResearchLead = normalizedRoles.contains("研究负责人");
+        boolean isArchitect = normalizedRoles.contains("架构师");
+        boolean isTester = normalizedRoles.contains("测试");
+
+        if (isProductManager || isResearchLead) {
+            permissions.add("VIEW_MANAGEMENT");
+            permissions.add("VIEW_NOTIFICATIONS");
+            permissions.add("VIEW_IMPORTS");
+            permissions.add("VIEW_IMPORT_BATCHES");
+        }
+
+        if (isProductManager || isResearchLead || isArchitect || isTester) {
+            permissions.add("EXPORT_REPORTS");
+        }
+
+        if (isProductManager) {
+            permissions.add("VIEW_AUDIT");
+            permissions.add("VIEW_NOTIFICATION_CHANNELS");
+            permissions.add("VERIFY_NOTIFICATION_CHANNELS");
+        }
+
+        if (isProductManager) {
             permissions.add("MANAGE_TEAMS");
             permissions.add("MANAGE_PROJECTS");
             permissions.add("MANAGE_ITERATIONS");
             permissions.add("MANAGE_REQUIREMENTS");
             permissions.add("MANAGE_TASKS");
-        } else if (normalizedRoles.contains("研究负责人")) {
+            permissions.add("MANAGE_NOTIFICATIONS");
+            permissions.add("DISPATCH_NOTIFICATIONS");
+            permissions.add("EXECUTE_IMPORTS");
+        } else if (isResearchLead) {
             permissions.add("MANAGE_ITERATIONS");
             permissions.add("MANAGE_REQUIREMENTS");
             permissions.add("MANAGE_TASKS");
+            permissions.add("EXECUTE_IMPORTS");
+            permissions.add("VIEW_NOTIFICATION_CHANNELS");
+            permissions.add("VERIFY_NOTIFICATION_CHANNELS");
         }
 
         return new ArrayList<>(permissions);

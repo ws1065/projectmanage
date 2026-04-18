@@ -38,4 +38,21 @@ class AuditControllerIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(header().string("Content-Disposition", Matchers.containsString("audit-logs.csv")));
     }
+
+    @Test
+    void shouldFilterAuditLogsAndExportXlsx() throws Exception {
+        mockMvc.perform(get("/api/audit/logs")
+                .param("entityType", "TASK")
+                .param("actionType", "OVERDUE")
+                .param("dateFrom", "2026-04-17 00:00:00")
+                .param("dateTo", "2026-04-18 23:59:59"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].actionType").value("OVERDUE"));
+
+        mockMvc.perform(get("/api/audit/export")
+                .param("entityType", "TASK")
+                .param("format", "xlsx"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", Matchers.containsString("audit-logs.xlsx")));
+    }
 }

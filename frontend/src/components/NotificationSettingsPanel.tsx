@@ -15,8 +15,22 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
-import { dispatchReminders, fetchNotificationConfigs, fetchReminderPreview, saveNotificationConfig } from '../services/notificationService';
-import type { NotificationConfig, ReminderCandidate, ReminderDispatchResult } from '../types/operations';
+import {
+  dispatchReminders,
+  fetchNotificationChannelStatus,
+  fetchNotificationConfigs,
+  fetchReminderPreview,
+  saveNotificationConfig,
+  verifyNotificationChannel
+} from '../services/notificationService';
+import type {
+  NotificationChannelStatus,
+  NotificationChannelVerify,
+  NotificationConfig,
+  ReminderCandidate,
+  ReminderDispatchResult
+} from '../types/operations';
+import type { SessionUser } from '../types/session';
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -34,7 +48,13 @@ const defaultConfig: NotificationConfig = {
   enabled: true
 };
 
-export function NotificationSettingsPanel() {
+export function NotificationSettingsPanel({
+  actorId,
+  sessionUser
+}: {
+  actorId: number;
+  sessionUser: SessionUser | null;
+}) {
   const [form] = Form.useForm<NotificationConfig>();
   const [configs, setConfigs] = useState<NotificationConfig[]>([]);
   const [reminders, setReminders] = useState<ReminderCandidate[]>([]);
@@ -44,6 +64,9 @@ export function NotificationSettingsPanel() {
   const [selectedConfigId, setSelectedConfigId] = useState<number | null>(null);
   const [dispatching, setDispatching] = useState(false);
   const [dispatchResult, setDispatchResult] = useState<ReminderDispatchResult | null>(null);
+  const [channelStatuses, setChannelStatuses] = useState<NotificationChannelStatus[]>([]);
+  const [verifyingChannel, setVerifyingChannel] = useState<'EMAIL' | 'DINGTALK' | null>(null);
+  const [verifyResult, setVerifyResult] = useState<NotificationChannelVerify | null>(null);
   const [apiMessage, contextHolder] = message.useMessage();
 
   const selectedConfig = useMemo(
@@ -51,9 +74,13 @@ export function NotificationSettingsPanel() {
     [configs, selectedConfigId]
   );
 
+  const canManageNotifications = sessionUser?.permissions.includes('MANAGE_NOTIFICATIONS') ?? false;
+  const canDispatchNotifications = sessionUser?.permissions.includes('DISPATCH_NOTIFICATIONS') ?? false;
+  const canVerifyChannels = sessionUser?.permissions.includes('VERIFY_NOTIFICATION_CHANNELS') ?? false;
+
   useEffect(() => {
     void reload();
-  }, []);
+  }, [actorId, canVerifyChannels]);
 
   useEffect(() => {
     form.setFieldsValue(selectedConfig ?? defaultConfig);
@@ -63,11 +90,13 @@ export function NotificationSettingsPanel() {
     setLoading(true);
     try {
       const [configResponse, reminderResponse] = await Promise.all([
-        fetchNotificationConfigs(),
-        fetchReminderPreview(dayjs().format('YYYY-MM-DD HH:mm:ss'))
+        fetchNotificationConfigs(actorId),
+        fetchReminderPreview(actorId, dayjs().format('YYYY-MM-DD HH:mm:ss'))
       ]);
+      const statusResponse = canVerifyChannels ? await fetchNotificationChannelStatus(actorId) : [];
       setConfigs(configResponse);
       setReminders(reminderResponse);
+      setChannelStatuses(statusResponse);
       if (!selectedConfigId && configResponse.length > 0) {
         setSelectedConfigId(configResponse[0].id ?? null);
       }
@@ -81,7 +110,7 @@ export function NotificationSettingsPanel() {
   async function handleSubmit(values: NotificationConfig) {
     setSaving(true);
     try {
-      const saved = await saveNotificationConfig({
+      const saved = await saveNotificationConfig(actorId, {
         ...values,
         id: selectedConfig?.id
       });
@@ -98,7 +127,7 @@ export function NotificationSettingsPanel() {
   async function handleRefreshPreview() {
     setRefreshing(true);
     try {
-      const response = await fetchReminderPreview(dayjs().format('YYYY-MM-DD HH:mm:ss'));
+      const response = await fetchReminderPreview(actorId, dayjs().format('YYYY-MM-DD HH:mm:ss'));
       setReminders(response);
       apiMessage.success('提醒预览已刷新');
     } catch (error) {
@@ -111,7 +140,7 @@ export function NotificationSettingsPanel() {
   async function handleDispatch() {
     setDispatching(true);
     try {
-      const result = await dispatchReminders(dayjs().format('YYYY-MM-DD HH:mm:ss'));
+      const result = await dispatchReminders(actorId, dayjs().format('YYYY-MM-DD HH:mm:ss'));
       setDispatchResult(result);
       apiMessage.success(result.summary);
       await handleRefreshPreview();
@@ -119,6 +148,19 @@ export function NotificationSettingsPanel() {
       apiMessage.error(error instanceof Error ? error.message : '提醒分发失败');
     } finally {
       setDispatching(false);
+    }
+  }
+
+  async function handleVerify(channel: 'EMAIL' | 'DINGTALK') {
+    setVerifyingChannel(channel);
+    try {
+      const response = await verifyNotificationChannel(actorId, channel);
+      setVerifyResult(response);
+      apiMessage.success(`${channel} 通道已完成验证检查`);
+    } catch (error) {
+      apiMessage.error(error instanceof Error ? error.message : '提醒通道校验失败');
+    } finally {
+      setVerifyingChannel(null);
     }
   }
 
@@ -134,13 +176,19 @@ export function NotificationSettingsPanel() {
             管理邮件 / 钉钉提醒规则，并预览当前时间点会触发的到期与逾期通知。
           </Paragraph>
         </div>
-        <Button type="default" onClick={() => {
-          setSelectedConfigId(null);
-          form.setFieldsValue(defaultConfig);
-        }}>
-          新建规则
-        </Button>
+        {canManageNotifications ? (
+          <Button type="default" onClick={() => {
+            setSelectedConfigId(null);
+            form.setFieldsValue(defaultConfig);
+          }}>
+            新建规则
+          </Button>
+        ) : null}
       </div>
+
+      {!canManageNotifications ? (
+        <Alert type="warning" showIcon message="当前角色仅可查看提醒预览，不可编辑提醒规则。" />
+      ) : null}
 
       <div className="workspace-grid">
         <Card className="panel-card" loading={loading} styles={{ body: { padding: 24 } }}>
@@ -186,6 +234,7 @@ export function NotificationSettingsPanel() {
             layout="vertical"
             initialValues={defaultConfig}
             onFinish={(values) => void handleSubmit(values)}
+            disabled={!canManageNotifications}
           >
             <div className="panel-header">
               <div>
@@ -196,25 +245,20 @@ export function NotificationSettingsPanel() {
                   首版支持 Task 级提醒，Requirement 级可继续扩展。
                 </Paragraph>
               </div>
-              <Button type="primary" htmlType="submit" loading={saving}>
-                保存配置
-              </Button>
+              {canManageNotifications ? (
+                <Button type="primary" htmlType="submit" loading={saving}>
+                  保存配置
+                </Button>
+              ) : null}
             </div>
 
             <div className="config-form-grid">
               <Form.Item label="配置名称" name="configName" rules={[{ required: true, message: '请输入配置名称' }]}>
                 <Input placeholder="如：Phoenix 迭代到期预警" />
               </Form.Item>
-
               <Form.Item label="提醒渠道" name="channel" rules={[{ required: true }]}>
-                <Select
-                  options={[
-                    { label: '邮件', value: 'EMAIL' },
-                    { label: '钉钉', value: 'DINGTALK' }
-                  ]}
-                />
+                <Select options={[{ label: '邮件', value: 'EMAIL' }, { label: '钉钉', value: 'DINGTALK' }]} />
               </Form.Item>
-
               <Form.Item label="提醒级别" name="reminderLevel" rules={[{ required: true }]}>
                 <Select
                   options={[
@@ -224,48 +268,27 @@ export function NotificationSettingsPanel() {
                   ]}
                 />
               </Form.Item>
-
               <Form.Item label="提前量单位" name="offsetUnit" rules={[{ required: true }]}>
-                <Select
-                  options={[
-                    { label: '分钟', value: 'MINUTE' },
-                    { label: '小时', value: 'HOUR' },
-                    { label: '天', value: 'DAY' }
-                  ]}
-                />
+                <Select options={[{ label: '分钟', value: 'MINUTE' }, { label: '小时', value: 'HOUR' }, { label: '天', value: 'DAY' }]} />
               </Form.Item>
-
               <Form.Item label="提前量值" name="offsetValue" rules={[{ required: true }]}>
                 <InputNumber min={1} style={{ width: '100%' }} />
               </Form.Item>
-
               <Form.Item label="重复提醒间隔(分钟)" name="repeatIntervalMinutes">
                 <InputNumber min={30} step={30} style={{ width: '100%' }} />
               </Form.Item>
-
               <Form.Item label="作用范围" name="scopeType" rules={[{ required: true }]}>
-                <Select
-                  options={[
-                    { label: '全部', value: 'ALL' },
-                    { label: '项目', value: 'PROJECT' },
-                    { label: '迭代', value: 'ITERATION' },
-                    { label: '需求', value: 'REQUIREMENT' }
-                  ]}
-                />
+                <Select options={[{ label: '全部', value: 'ALL' }, { label: '项目', value: 'PROJECT' }, { label: '迭代', value: 'ITERATION' }, { label: '需求', value: 'REQUIREMENT' }]} />
               </Form.Item>
-
               <Form.Item label="范围 ID" name="scopeRefId">
                 <InputNumber min={1} style={{ width: '100%' }} placeholder="如按项目时填 projectId" />
               </Form.Item>
-
               <Form.Item label="目标对象" name="targetType" rules={[{ required: true }]}>
                 <Select options={[{ label: 'Task', value: 'TASK' }, { label: 'Requirement', value: 'REQUIREMENT' }]} />
               </Form.Item>
-
               <Form.Item label="重复提醒" name="repeatEnabled" valuePropName="checked">
                 <Switch />
               </Form.Item>
-
               <Form.Item label="启用状态" name="enabled" valuePropName="checked">
                 <Switch />
               </Form.Item>
@@ -273,6 +296,60 @@ export function NotificationSettingsPanel() {
           </Form>
         </Card>
       </div>
+
+      {canVerifyChannels ? (
+        <Card className="panel-card" styles={{ body: { padding: 24 } }}>
+          <div className="panel-header">
+            <div>
+              <Title level={4} style={{ margin: 0 }}>
+                通道配置校验
+              </Title>
+              <Paragraph type="secondary" style={{ margin: '6px 0 0' }}>
+                用于上线前确认 SMTP / 钉钉 webhook 是否已正确配置。
+              </Paragraph>
+            </div>
+          </div>
+
+          {verifyResult ? (
+            <Alert
+              type={verifyResult.available ? 'success' : 'warning'}
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={`${verifyResult.channel} 校验结果：${verifyResult.message}`}
+            />
+          ) : null}
+
+          <List
+            split={false}
+            dataSource={channelStatuses}
+            renderItem={(status) => (
+              <List.Item className="config-list-item">
+                <div>
+                  <strong>{status.channel}</strong>
+                  <Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
+                    {status.message}
+                  </Paragraph>
+                </div>
+                <Space wrap>
+                  <Tag color={status.configured ? 'success' : 'error'}>
+                    {status.configured ? '已配置' : '未配置'}
+                  </Tag>
+                  <Tag color={status.dispatchEnabled ? 'processing' : 'default'}>
+                    {status.dispatchEnabled ? '调度开启' : '调度关闭'}
+                  </Tag>
+                  <Button
+                    size="small"
+                    onClick={() => void handleVerify(status.channel)}
+                    loading={verifyingChannel === status.channel}
+                  >
+                    校验
+                  </Button>
+                </Space>
+              </List.Item>
+            )}
+          />
+        </Card>
+      ) : null}
 
       <Card className="panel-card" loading={loading} styles={{ body: { padding: 24 } }}>
         <div className="panel-header">
@@ -288,9 +365,11 @@ export function NotificationSettingsPanel() {
             <Button onClick={() => void handleRefreshPreview()} loading={refreshing}>
               刷新预览
             </Button>
-            <Button type="primary" onClick={() => void handleDispatch()} loading={dispatching}>
-              执行分发
-            </Button>
+            {canDispatchNotifications ? (
+              <Button type="primary" onClick={() => void handleDispatch()} loading={dispatching}>
+                执行分发
+              </Button>
+            ) : null}
           </Space>
         </div>
 

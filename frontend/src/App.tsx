@@ -13,7 +13,7 @@ import {
   UploadOutlined
 } from '@ant-design/icons';
 import { Alert, Button, Card, Col, Layout, Row, Segmented, Select, Space, Statistic, Tag, Typography } from 'antd';
-import { useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { BurndownChartCard } from './components/BurndownChartCard';
 import { AuditAndExportWorkspace } from './components/AuditAndExportWorkspace';
 import { ImportCenterPanel } from './components/ImportCenterPanel';
@@ -24,7 +24,9 @@ import { RequirementLifecycleView } from './components/RequirementLifecycleView'
 import { TaskWorkspace } from './components/TaskWorkspace';
 import { TeamLoadPanel } from './components/TeamLoadPanel';
 import { fetchBurndownReport, fetchRequirementLifecycle, fetchTeamLoad } from './services/reportService';
+import { fetchSessionActors, fetchSessionMe } from './services/sessionService';
 import type { ScopeType } from './types/report';
+import type { SessionActor, SessionUser } from './types/session';
 
 const { Content } = Layout;
 const { Paragraph, Text, Title } = Typography;
@@ -53,11 +55,38 @@ const requirementOptions: Record<ScopeType, Array<{ label: string; value: number
 export default function App() {
   const [isPending, startTransition] = useTransition();
   const [workspaceMode, setWorkspaceMode] = useState<'DASHBOARD' | 'MANAGEMENT' | 'REQUIREMENTS' | 'TASKS' | 'NOTIFICATIONS' | 'IMPORTS' | 'AUDIT'>('DASHBOARD');
+  const [actorId, setActorId] = useState<number>(11);
+  const [actors, setActors] = useState<SessionActor[]>([]);
+  const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
   const [scope, setScope] = useState<ScopeType>('ITERATION');
   const [team, setTeam] = useState<string>('phoenix-core');
   const [selectedRequirementId, setSelectedRequirementId] = useState<number>(10101);
 
+  useEffect(() => {
+    void loadSession();
+  }, [actorId]);
+
   const currentRequirementOptions = requirementOptions[scope];
+  const visibleWorkspaceOptions = useMemo(() => {
+    const permissions = new Set(sessionUser?.permissions ?? []);
+    return [
+      { label: '交付观测台', value: 'DASHBOARD', icon: <BarChartOutlined /> },
+      ...(permissions.has('VIEW_MANAGEMENT') ? [{ label: '基础管理', value: 'MANAGEMENT', icon: <AppstoreOutlined /> }] : []),
+      { label: '需求协同', value: 'REQUIREMENTS', icon: <ReadOutlined /> },
+      { label: '任务工作区', value: 'TASKS', icon: <ProfileOutlined /> },
+      ...(permissions.has('VIEW_NOTIFICATIONS') ? [{ label: '提醒配置', value: 'NOTIFICATIONS', icon: <MailOutlined /> }] : []),
+      ...(permissions.has('VIEW_IMPORTS') ? [{ label: '导入中心', value: 'IMPORTS', icon: <UploadOutlined /> }] : []),
+      ...((permissions.has('VIEW_AUDIT') || permissions.has('EXPORT_REPORTS'))
+        ? [{ label: '审计与导出', value: 'AUDIT', icon: <SafetyCertificateOutlined /> }]
+        : [])
+    ];
+  }, [sessionUser]);
+
+  useEffect(() => {
+    if (!visibleWorkspaceOptions.some((item) => item.value === workspaceMode)) {
+      setWorkspaceMode('DASHBOARD');
+    }
+  }, [visibleWorkspaceOptions, workspaceMode]);
   const dashboardMetrics = scope === 'ITERATION'
     ? [
         { icon: <ThunderboltOutlined />, label: '当前交付节奏', value: '86%', hint: '完成率 / 发布前冻结窗口' },
@@ -74,6 +103,15 @@ export default function App() {
   const burndownSubtitle = scope === 'ITERATION'
     ? '工作日口径，含缺陷修复工时'
     : '工作日口径，聚焦研究任务与实验消耗';
+
+  async function loadSession() {
+    const [sessionResponse, actorResponse] = await Promise.all([
+      fetchSessionMe(actorId),
+      fetchSessionActors()
+    ]);
+    setSessionUser(sessionResponse);
+    setActors(actorResponse);
+  }
 
   return (
     <Layout className="app-shell">
@@ -121,18 +159,23 @@ export default function App() {
           </div>
 
           <div className="workspace-switch">
+            <Select
+              style={{ minWidth: 320, marginBottom: 16 }}
+              value={actorId}
+              options={actors.map((actor) => ({
+                label: `${actor.displayName} / ${actor.roles}`,
+                value: actor.userId
+              }))}
+              onChange={setActorId}
+              placeholder="切换当前操作者"
+            />
+          </div>
+
+          <div className="workspace-switch">
             <Segmented
               block
               value={workspaceMode}
-              options={[
-                { label: '交付观测台', value: 'DASHBOARD', icon: <BarChartOutlined /> },
-                { label: '基础管理', value: 'MANAGEMENT', icon: <AppstoreOutlined /> },
-                { label: '需求协同', value: 'REQUIREMENTS', icon: <ReadOutlined /> },
-                { label: '任务工作区', value: 'TASKS', icon: <ProfileOutlined /> },
-                { label: '提醒配置', value: 'NOTIFICATIONS', icon: <MailOutlined /> },
-                { label: '导入中心', value: 'IMPORTS', icon: <UploadOutlined /> },
-                { label: '审计与导出', value: 'AUDIT', icon: <SafetyCertificateOutlined /> }
-              ]}
+              options={visibleWorkspaceOptions}
               onChange={(value) => setWorkspaceMode(value as 'DASHBOARD' | 'MANAGEMENT' | 'REQUIREMENTS' | 'TASKS' | 'NOTIFICATIONS' | 'IMPORTS' | 'AUDIT')}
             />
           </div>
@@ -235,17 +278,24 @@ export default function App() {
                   title={burndownTitle}
                   subtitle={burndownSubtitle}
                   scopeType={scope}
-                  request={fetchBurndownReport}
+                  request={(nextScope) => fetchBurndownReport(nextScope, actorId)}
                 />
               </Col>
               <Col xs={24} xl={9}>
-                <RequirementLifecycleView request={fetchRequirementLifecycle} requirementId={selectedRequirementId} />
+                <RequirementLifecycleView
+                  request={(requirementId) => fetchRequirementLifecycle(requirementId, actorId)}
+                  requirementId={selectedRequirementId}
+                />
               </Col>
             </Row>
 
             <Row gutter={[24, 24]}>
               <Col xs={24} xl={10}>
-                <TeamLoadPanel scopeType={scope} teamCode={team} request={fetchTeamLoad} />
+                <TeamLoadPanel
+                  scopeType={scope}
+                  teamCode={team}
+                  request={(nextScope, teamCode) => fetchTeamLoad(nextScope, teamCode, actorId)}
+                />
               </Col>
               <Col xs={24} xl={14}>
                 <Card className="panel-card delivery-brief-card" styles={{ body: { padding: 24 } }}>
@@ -301,11 +351,15 @@ export default function App() {
         ) : null}
 
         {workspaceMode === 'MANAGEMENT' ? <ManagementWorkspace /> : null}
-        {workspaceMode === 'REQUIREMENTS' ? <RequirementHub /> : null}
-        {workspaceMode === 'TASKS' ? <TaskWorkspace /> : null}
-        {workspaceMode === 'NOTIFICATIONS' ? <NotificationSettingsPanel /> : null}
-        {workspaceMode === 'IMPORTS' ? <ImportCenterPanel /> : null}
-        {workspaceMode === 'AUDIT' ? <AuditAndExportWorkspace /> : null}
+        {workspaceMode === 'REQUIREMENTS'
+          ? <RequirementHub linkedRequirementId={selectedRequirementId} onRequirementChange={setSelectedRequirementId} />
+          : null}
+        {workspaceMode === 'TASKS'
+          ? <TaskWorkspace linkedRequirementId={selectedRequirementId} onRequirementChange={setSelectedRequirementId} />
+          : null}
+        {workspaceMode === 'NOTIFICATIONS' ? <NotificationSettingsPanel actorId={actorId} sessionUser={sessionUser} /> : null}
+        {workspaceMode === 'IMPORTS' ? <ImportCenterPanel actorId={actorId} sessionUser={sessionUser} /> : null}
+        {workspaceMode === 'AUDIT' ? <AuditAndExportWorkspace actorId={actorId} actors={actors} sessionUser={sessionUser} /> : null}
       </Content>
     </Layout>
   );

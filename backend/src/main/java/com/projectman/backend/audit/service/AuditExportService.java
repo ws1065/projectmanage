@@ -1,9 +1,11 @@
 package com.projectman.backend.audit.service;
 
+import com.projectman.backend.common.util.ExcelExportSupport;
 import com.projectman.backend.audit.vo.AuditLogVO;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 
 @Service
@@ -16,7 +18,16 @@ public class AuditExportService {
     }
 
     public byte[] exportCsv(String entityType, Long operatorUserId, String keyword) {
-        List<AuditLogVO> rows = auditQueryService.listLogs(entityType, operatorUserId, keyword, 500);
+        return exportCsv(entityType, operatorUserId, null, null, null, keyword);
+    }
+
+    public byte[] exportCsv(String entityType,
+                            Long operatorUserId,
+                            String actionType,
+                            String dateFrom,
+                            String dateTo,
+                            String keyword) {
+        List<AuditLogVO> rows = auditQueryService.listLogs(entityType, operatorUserId, actionType, dateFrom, dateTo, keyword, 500);
         StringBuilder csv = new StringBuilder();
         csv.append("id,entityType,entityId,requirementId,taskId,actionType,commentType,operator,relatedTitle,content,createdAt\n");
         for (AuditLogVO row : rows) {
@@ -34,6 +45,42 @@ public class AuditExportService {
                 .append('\n');
         }
         return csv.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    public byte[] export(String entityType,
+                         Long operatorUserId,
+                         String actionType,
+                         String dateFrom,
+                         String dateTo,
+                         String keyword,
+                         String format) {
+        if (!"xlsx".equalsIgnoreCase(format)) {
+            return exportCsv(entityType, operatorUserId, actionType, dateFrom, dateTo, keyword);
+        }
+        List<AuditLogVO> rows = auditQueryService.listLogs(entityType, operatorUserId, actionType, dateFrom, dateTo, keyword, 500);
+        List<? extends List<?>> workbookRows = rows.stream()
+            .map(row -> Arrays.asList(
+                row.getId(),
+                safe(row.getEntityType()),
+                safe(row.getEntityId()),
+                safe(row.getRequirementId()),
+                safe(row.getTaskId()),
+                safe(row.getActionType()),
+                safe(row.getCommentType()),
+                safe(row.getOperator()),
+                safe(row.getRelatedTitle()),
+                safe(row.getContent()),
+                safe(row.getCreatedAt())
+            ))
+            .toList();
+        return ExcelExportSupport.buildWorkbook("audit-logs", List.of(
+            "id", "entityType", "entityId", "requirementId", "taskId", "actionType",
+            "commentType", "operator", "relatedTitle", "content", "createdAt"
+        ), workbookRows);
+    }
+
+    private Object safe(Object value) {
+        return value == null ? "" : value;
     }
 
     private String escape(String value) {

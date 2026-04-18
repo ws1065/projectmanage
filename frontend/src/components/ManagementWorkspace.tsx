@@ -133,9 +133,9 @@ export function ManagementWorkspace() {
       const [sessionResponse, actorResponse, teamResponse, projectResponse, requirementResponse] = await Promise.all([
         fetchSessionMe(actorId),
         fetchSessionActors(),
-        fetchTeamOverview(),
-        fetchProjectOverview(),
-        fetchRequirementSummaries()
+        fetchTeamOverview(actorId),
+        fetchProjectOverview(actorId),
+        fetchRequirementSummaries(undefined, undefined, actorId)
       ]);
       setSessionUser(sessionResponse);
       setActors(actorResponse);
@@ -151,7 +151,7 @@ export function ManagementWorkspace() {
 
   async function loadRequirements(nextRequirementType?: string, nextKeyword?: string) {
     try {
-      const requirementResponse = await fetchRequirementSummaries(nextRequirementType, nextKeyword);
+      const requirementResponse = await fetchRequirementSummaries(nextRequirementType, nextKeyword, actorId);
       setRequirements(requirementResponse);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : '需求列表加载失败');

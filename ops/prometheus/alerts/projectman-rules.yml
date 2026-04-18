@@ -1,0 +1,20 @@
+groups:
+  - name: projectman.rules
+    rules:
+      - alert: ProjectmanBackendDown
+        expr: up{job="projectman-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Projectman backend is down
+          description: Projectman backend has not been reachable for more than 1 minute.
+
+      - alert: ProjectmanBackendHighHttpErrorRate
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Projectman backend has 5xx errors
+          description: Backend returned 5xx responses continuously during the last 5 minutes.

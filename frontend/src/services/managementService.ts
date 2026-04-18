@@ -10,15 +10,15 @@ import type {
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
-export async function fetchTeamOverview(): Promise<TeamOverview[]> {
-  return fetchJson<TeamOverview[]>(`${API_BASE_URL}/teams/overview`);
+export async function fetchTeamOverview(actorId?: number): Promise<TeamOverview[]> {
+  return fetchJson<TeamOverview[]>(`${API_BASE_URL}/teams/overview`, undefined, actorId);
 }
 
-export async function fetchProjectOverview(): Promise<ProjectOverview[]> {
-  return fetchJson<ProjectOverview[]>(`${API_BASE_URL}/projects/overview`);
+export async function fetchProjectOverview(actorId?: number): Promise<ProjectOverview[]> {
+  return fetchJson<ProjectOverview[]>(`${API_BASE_URL}/projects/overview`, undefined, actorId);
 }
 
-export async function fetchRequirementSummaries(requirementType?: string, keyword?: string): Promise<RequirementSummary[]> {
+export async function fetchRequirementSummaries(requirementType?: string, keyword?: string, actorId?: number): Promise<RequirementSummary[]> {
   const params = new URLSearchParams();
   if (requirementType) {
     params.set('requirementType', requirementType);
@@ -27,7 +27,7 @@ export async function fetchRequirementSummaries(requirementType?: string, keywor
     params.set('keyword', keyword);
   }
   const query = params.toString();
-  return fetchJson<RequirementSummary[]>(`${API_BASE_URL}/requirements${query ? `?${query}` : ''}`);
+  return fetchJson<RequirementSummary[]>(`${API_BASE_URL}/requirements${query ? `?${query}` : ''}`, undefined, actorId);
 }
 
 export async function createTeam(payload: TeamUpsertPayload, actorId: number) {
@@ -94,11 +94,12 @@ export async function updateRequirement(requirementId: number, payload: Requirem
   });
 }
 
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+async function fetchJson<T>(url: string, init?: RequestInit, actorId?: number): Promise<T> {
   const response = await fetch(url, {
     ...init,
     headers: {
       Accept: 'application/json',
+      ...(actorId ? { 'X-User-Id': String(actorId) } : {}),
       ...(init?.headers ?? {})
     }
   });

@@ -17,6 +17,16 @@ public class AuditQueryService {
     }
 
     public List<AuditLogVO> listLogs(String entityType, Long operatorUserId, String keyword, Integer limit) {
+        return listLogs(entityType, operatorUserId, null, null, null, keyword, limit);
+    }
+
+    public List<AuditLogVO> listLogs(String entityType,
+                                     Long operatorUserId,
+                                     String actionType,
+                                     String dateFrom,
+                                     String dateTo,
+                                     String keyword,
+                                     Integer limit) {
         StringBuilder sql = new StringBuilder("""
             SELECT c.id,
                    c.entity_type,
@@ -43,6 +53,18 @@ public class AuditQueryService {
         if (operatorUserId != null) {
             sql.append(" AND c.operator_user_id = ? ");
             args.add(operatorUserId);
+        }
+        if (actionType != null && !actionType.isBlank()) {
+            sql.append(" AND c.action_type = ? ");
+            args.add(actionType.trim().toUpperCase());
+        }
+        if (dateFrom != null && !dateFrom.isBlank()) {
+            sql.append(" AND c.created_at >= ? ");
+            args.add(dateFrom.trim());
+        }
+        if (dateTo != null && !dateTo.isBlank()) {
+            sql.append(" AND c.created_at <= ? ");
+            args.add(dateTo.trim());
         }
         if (keyword != null && !keyword.isBlank()) {
             sql.append(" AND (c.content LIKE ? OR COALESCE(t.title, r.title, '') LIKE ?) ");

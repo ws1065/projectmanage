@@ -7,7 +7,7 @@ export async function fetchTasks(filters: {
   assigneeUserId?: number;
   status?: string;
   keyword?: string;
-} = {}): Promise<TaskSummary[]> {
+} = {}, actorId?: number): Promise<TaskSummary[]> {
   const params = new URLSearchParams();
   if (filters.requirementId) {
     params.set('requirementId', String(filters.requirementId));
@@ -22,7 +22,7 @@ export async function fetchTasks(filters: {
     params.set('keyword', filters.keyword);
   }
   const query = params.toString();
-  return fetchJson<TaskSummary[]>(`${API_BASE_URL}/tasks${query ? `?${query}` : ''}`);
+  return fetchJson<TaskSummary[]>(`${API_BASE_URL}/tasks${query ? `?${query}` : ''}`, actorId);
 }
 
 export async function createTask(payload: TaskUpsertPayload, actorId: number) {
@@ -58,11 +58,14 @@ export async function completeTask(taskId: number, actorId: number, payload: Tas
   });
 }
 
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+async function fetchJson<T>(url: string, actorIdOrInit?: number | RequestInit, maybeInit?: RequestInit): Promise<T> {
+  const actorId = typeof actorIdOrInit === 'number' ? actorIdOrInit : undefined;
+  const init = typeof actorIdOrInit === 'number' ? maybeInit : actorIdOrInit;
   const response = await fetch(url, {
     ...init,
     headers: {
       Accept: 'application/json',
+      ...(actorId ? { 'X-User-Id': String(actorId) } : {}),
       ...(init?.headers ?? {})
     }
   });

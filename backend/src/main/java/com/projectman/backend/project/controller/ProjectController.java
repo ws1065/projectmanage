@@ -6,6 +6,7 @@ import com.projectman.backend.management.service.ManagementMutationService;
 import com.projectman.backend.management.service.ManagementQueryService;
 import com.projectman.backend.management.vo.MutationResultVO;
 import com.projectman.backend.management.vo.ProjectOverviewVO;
+import com.projectman.backend.session.service.PermissionService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,15 +24,19 @@ public class ProjectController {
 
     private final ManagementQueryService managementQueryService;
     private final ManagementMutationService managementMutationService;
+    private final PermissionService permissionService;
 
     public ProjectController(ManagementQueryService managementQueryService,
-                             ManagementMutationService managementMutationService) {
+                             ManagementMutationService managementMutationService,
+                             PermissionService permissionService) {
         this.managementQueryService = managementQueryService;
         this.managementMutationService = managementMutationService;
+        this.permissionService = permissionService;
     }
 
     @GetMapping("/overview")
-    public List<ProjectOverviewVO> listProjects() {
+    public List<ProjectOverviewVO> listProjects(@RequestHeader(value = "X-User-Id", required = false) Long actorId) {
+        permissionService.assertPermission(actorId, "VIEW_MANAGEMENT");
         return managementQueryService.listProjects();
     }
 

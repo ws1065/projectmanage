@@ -2,6 +2,9 @@ import {
   Alert,
   Button,
   Card,
+  DatePicker,
+  Drawer,
+  Form,
   Input,
   InputNumber,
   List,
@@ -14,21 +17,31 @@ import {
   Typography,
   message
 } from 'antd';
+import dayjs from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import { createComment } from '../services/commentService';
 import { fetchRequirementSummaries } from '../services/managementService';
 import { fetchRequirementLifecycle } from '../services/reportService';
 import { fetchSessionActors, fetchSessionMe } from '../services/sessionService';
-import { completeTask, fetchTasks, startTask } from '../services/taskService';
+import { completeTask, createTask, fetchTasks, startTask, updateTask } from '../services/taskService';
 import type { RequirementSummary } from '../types/management';
 import type { SessionActor, SessionUser } from '../types/session';
-import type { TaskCompletePayload, TaskSummary } from '../types/task';
+import type { TaskCompletePayload, TaskSummary, TaskUpsertPayload } from '../types/task';
 import { RequirementLifecycleView } from './RequirementLifecycleView';
 
 const { Paragraph, Text, Title } = Typography;
 const { Search, TextArea } = Input;
 
-export function RequirementHub() {
+type TaskDrawerMode = 'CREATE' | 'EDIT';
+
+export function RequirementHub({
+  linkedRequirementId,
+  onRequirementChange
+}: {
+  linkedRequirementId?: number;
+  onRequirementChange?: (requirementId: number) => void;
+}) {
   const [actorId, setActorId] = useState<number>(11);
   const [actors, setActors] = useState<SessionActor[]>([]);
   const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
@@ -46,6 +59,11 @@ export function RequirementHub() {
   const [completeActualHours, setCompleteActualHours] = useState<number | null>(null);
   const [completeDelayReason, setCompleteDelayReason] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
+  const [taskDrawerOpen, setTaskDrawerOpen] = useState(false);
+  const [taskDrawerMode, setTaskDrawerMode] = useState<TaskDrawerMode>('CREATE');
+  const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
+  const [savingTask, setSavingTask] = useState(false);
+  const [taskForm] = Form.useForm();
   const [apiMessage, contextHolder] = message.useMessage();
 
   useEffect(() => {
@@ -60,6 +78,12 @@ export function RequirementHub() {
     void loadTasks();
   }, [selectedRequirementId, taskStatus]);
 
+  useEffect(() => {
+    if (linkedRequirementId) {
+      setSelectedRequirementId(linkedRequirementId);
+    }
+  }, [linkedRequirementId]);
+
   const selectedRequirement = useMemo(
     () => requirements.find((item) => item.requirementId === selectedRequirementId) ?? null,
     [requirements, selectedRequirementId]
@@ -72,6 +96,11 @@ export function RequirementHub() {
     () => tasks.map((task) => ({ label: `${task.title} / ${task.assignee}`, value: task.taskId })),
     [tasks]
   );
+  const actorSelectOptions = useMemo(
+    () => actors.map((actor) => ({ label: actor.displayName, value: actor.userId })),
+    [actors]
+  );
+  const canManageTasks = sessionUser?.permissions.includes('MANAGE_TASKS') ?? false;
 
   async function reload() {
     setLoading(true);
@@ -79,7 +108,7 @@ export function RequirementHub() {
       const [sessionResponse, actorResponse, requirementResponse] = await Promise.all([
         fetchSessionMe(actorId),
         fetchSessionActors(),
-        fetchRequirementSummaries()
+        fetchRequirementSummaries(undefined, undefined, actorId)
       ]);
       setSessionUser(sessionResponse);
       setActors(actorResponse);
@@ -97,7 +126,7 @@ export function RequirementHub() {
 
   async function loadRequirements(nextKeyword?: string) {
     try {
-      const data = await fetchRequirementSummaries(undefined, nextKeyword);
+      const data = await fetchRequirementSummaries(undefined, nextKeyword, actorId);
       setRequirements(data);
     } catch (error) {
       apiMessage.error(error instanceof Error ? error.message : '需求列表加载失败');
@@ -110,7 +139,7 @@ export function RequirementHub() {
         requirementId: selectedRequirementId,
         status: taskStatus,
         keyword: undefined
-      });
+      }, actorId);
       setTasks(data);
     } catch (error) {
       apiMessage.error(error instanceof Error ? error.message : '关联任务加载失败');
@@ -180,6 +209,73 @@ export function RequirementHub() {
     }
   }
 
+  function openTaskDrawer(mode: TaskDrawerMode, task?: TaskSummary) {
+    setTaskDrawerMode(mode);
+    setEditingTaskId(task?.taskId ?? null);
+    setTaskDrawerOpen(true);
+    taskForm.setFieldsValue(task ? {
+      requirementId: task.requirementId,
+      title: task.title,
+      description: '',
+      taskType: task.taskType,
+      phase: task.phase,
+      priority: task.priority,
+      assigneeUserId: actors.find((actor) => actor.displayName === task.assignee)?.userId,
+      reviewerUserId: undefined,
+      estimatedHours: task.estimatedHours,
+      plannedStartTime: task.plannedStartTime ? dayjs(task.plannedStartTime) : dayjs(),
+      plannedEndTime: task.plannedEndTime ? dayjs(task.plannedEndTime) : dayjs().add(1, 'day')
+    } : {
+      requirementId: selectedRequirementId,
+      title: '',
+      description: '',
+      taskType: selectedRequirement?.requirementType === 'RESEARCH' ? 'RESEARCH_TASK' : 'DEV_TASK',
+      phase: selectedRequirement?.requirementType === 'RESEARCH' ? '实验验证' : '开发执行',
+      priority: 2,
+      assigneeUserId: actorId,
+      reviewerUserId: undefined,
+      estimatedHours: 4,
+      plannedStartTime: dayjs(),
+      plannedEndTime: dayjs().add(1, 'day')
+    });
+  }
+
+  async function submitTask(values: {
+    requirementId: number;
+    title: string;
+    description?: string;
+    taskType: string;
+    phase: string;
+    priority: number;
+    assigneeUserId: number;
+    reviewerUserId?: number;
+    estimatedHours: number;
+    plannedStartTime: Dayjs;
+    plannedEndTime: Dayjs;
+  }) {
+    setSavingTask(true);
+    try {
+      const payload: TaskUpsertPayload = {
+        ...values,
+        plannedStartTime: values.plannedStartTime.format('YYYY-MM-DD HH:mm:ss'),
+        plannedEndTime: values.plannedEndTime.format('YYYY-MM-DD HH:mm:ss')
+      };
+      if (taskDrawerMode === 'CREATE') {
+        await createTask(payload, actorId);
+      } else if (editingTaskId) {
+        await updateTask(editingTaskId, payload, actorId);
+      }
+      apiMessage.success(taskDrawerMode === 'CREATE' ? '任务已创建' : '任务已更新');
+      setTaskDrawerOpen(false);
+      await loadTasks();
+      setLifecycleVersion((value) => value + 1);
+    } catch (error) {
+      apiMessage.error(error instanceof Error ? error.message : '任务保存失败');
+    } finally {
+      setSavingTask(false);
+    }
+  }
+
   return (
     <div className="workspace-stack">
       {contextHolder}
@@ -222,6 +318,7 @@ export function RequirementHub() {
                   className={`config-list-item ${selectedRequirementId === item.requirementId ? 'config-list-item-active' : ''}`}
                   onClick={() => {
                     setSelectedRequirementId(item.requirementId);
+                    onRequirementChange?.(item.requirementId);
                     setLifecycleVersion((value) => value + 1);
                   }}
                 >
@@ -240,7 +337,7 @@ export function RequirementHub() {
 
         <RequirementLifecycleView
           key={`${selectedRequirementId}-${lifecycleVersion}`}
-          request={fetchRequirementLifecycle}
+          request={(requirementId) => fetchRequirementLifecycle(requirementId, actorId)}
           requirementId={selectedRequirementId}
         />
 
@@ -277,19 +374,26 @@ export function RequirementHub() {
                   关联任务
                 </Title>
                 <Paragraph type="secondary" style={{ margin: '6px 0 0' }}>
-                  可在此直接开始或完成任务。
+                  可在此直接开始、完成，或在需求上下文内维护任务。
                 </Paragraph>
               </div>
-              <Segmented
-                value={taskStatus ?? 'ALL'}
-                options={[
-                  { label: '全部', value: 'ALL' },
-                  { label: '待开始', value: 'TODO' },
-                  { label: '进行中', value: 'IN_PROGRESS' },
-                  { label: '已完成', value: 'COMPLETED' }
-                ]}
-                onChange={(value: string) => setTaskStatus(value === 'ALL' ? undefined : value)}
-              />
+              <Space wrap>
+                <Segmented
+                  value={taskStatus ?? 'ALL'}
+                  options={[
+                    { label: '全部', value: 'ALL' },
+                    { label: '待开始', value: 'TODO' },
+                    { label: '进行中', value: 'IN_PROGRESS' },
+                    { label: '已完成', value: 'COMPLETED' }
+                  ]}
+                  onChange={(value: string) => setTaskStatus(value === 'ALL' ? undefined : value)}
+                />
+                {canManageTasks ? (
+                  <Button type="primary" onClick={() => openTaskDrawer('CREATE')}>
+                    新建任务
+                  </Button>
+                ) : null}
+              </Space>
             </div>
 
             <Table
@@ -303,9 +407,14 @@ export function RequirementHub() {
                 { title: '截止', dataIndex: 'plannedEndTime', width: 170 },
                 {
                   title: '操作',
-                  width: 180,
+                  width: 240,
                   render: (_, row) => (
                     <Space wrap>
+                      {canManageTasks ? (
+                        <Button size="small" onClick={() => openTaskDrawer('EDIT', row)}>
+                          编辑
+                        </Button>
+                      ) : null}
                       {row.status !== 'IN_PROGRESS' && row.status !== 'COMPLETED'
                         ? <Button size="small" onClick={() => void handleStart(row.taskId)}>开始</Button>
                         : null}
@@ -391,6 +500,60 @@ export function RequirementHub() {
           />
         </Space>
       </Modal>
+
+      <Drawer
+        title={taskDrawerMode === 'CREATE' ? '在需求下新建任务' : '编辑需求任务'}
+        width={560}
+        open={taskDrawerOpen}
+        onClose={() => setTaskDrawerOpen(false)}
+        extra={<Button type="primary" loading={savingTask} onClick={() => taskForm.submit()}>保存</Button>}
+      >
+        <Form form={taskForm} layout="vertical" onFinish={(values) => void submitTask(values)}>
+          <Form.Item label="所属需求" name="requirementId" rules={[{ required: true }]}>
+            <Select options={requirements.map((requirement) => ({
+              label: `${requirement.requirementNo} / ${requirement.title}`,
+              value: requirement.requirementId
+            }))} />
+          </Form.Item>
+          <Form.Item label="任务标题" name="title" rules={[{ required: true }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item label="任务类型" name="taskType" rules={[{ required: true }]}>
+            <Select
+              options={[
+                { label: '开发任务', value: 'DEV_TASK' },
+                { label: '测试执行', value: 'TEST_EXECUTE' },
+                { label: '缺陷修复', value: 'BUG_FIX' },
+                { label: '研究任务', value: 'RESEARCH_TASK' }
+              ]}
+            />
+          </Form.Item>
+          <Form.Item label="阶段" name="phase" rules={[{ required: true }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item label="优先级" name="priority" rules={[{ required: true }]}>
+            <InputNumber min={1} max={5} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item label="负责人" name="assigneeUserId" rules={[{ required: true }]}>
+            <Select options={actorSelectOptions} />
+          </Form.Item>
+          <Form.Item label="评审人" name="reviewerUserId">
+            <Select allowClear options={actorSelectOptions} />
+          </Form.Item>
+          <Form.Item label="预估工时" name="estimatedHours" rules={[{ required: true }]}>
+            <InputNumber min={1} max={24} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item label="计划开始" name="plannedStartTime" rules={[{ required: true }]}>
+            <DatePicker style={{ width: '100%' }} showTime format="YYYY-MM-DD HH:mm:ss" />
+          </Form.Item>
+          <Form.Item label="计划结束" name="plannedEndTime" rules={[{ required: true }]}>
+            <DatePicker style={{ width: '100%' }} showTime format="YYYY-MM-DD HH:mm:ss" />
+          </Form.Item>
+          <Form.Item label="描述" name="description">
+            <Input.TextArea rows={4} />
+          </Form.Item>
+        </Form>
+      </Drawer>
     </div>
   );
 }

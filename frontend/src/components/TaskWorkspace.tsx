@@ -31,7 +31,20 @@ const { Search } = Input;
 
 type DrawerMode = 'CREATE' | 'EDIT';
 
-export function TaskWorkspace() {
+const QUICK_TEMPLATES = [
+  { label: '开发拆分', taskType: 'DEV_TASK', phase: '开发执行', estimatedHours: 8, title: '开发功能点' },
+  { label: '测试拆分', taskType: 'TEST_EXECUTE', phase: '测试执行', estimatedHours: 6, title: '测试验证点' },
+  { label: '缺陷修复', taskType: 'BUG_FIX', phase: '缺陷修复', estimatedHours: 4, title: '缺陷修复任务' },
+  { label: '研究任务', taskType: 'RESEARCH_TASK', phase: '实验验证', estimatedHours: 8, title: '研究实验任务' }
+];
+
+export function TaskWorkspace({
+  linkedRequirementId,
+  onRequirementChange
+}: {
+  linkedRequirementId?: number;
+  onRequirementChange?: (requirementId: number) => void;
+}) {
   const [tasks, setTasks] = useState<TaskSummary[]>([]);
   const [requirements, setRequirements] = useState<RequirementSummary[]>([]);
   const [actors, setActors] = useState<SessionActor[]>([]);
@@ -58,6 +71,12 @@ export function TaskWorkspace() {
     void loadTasks();
   }, [requirementId, status, keyword]);
 
+  useEffect(() => {
+    if (linkedRequirementId) {
+      setRequirementId(linkedRequirementId);
+    }
+  }, [linkedRequirementId]);
+
   const canManageTasks = sessionUser?.permissions.includes('MANAGE_TASKS') ?? false;
   const actorOptions = useMemo(
     () => actors.map((actor) => ({ label: `${actor.displayName} / ${actor.roles}`, value: actor.userId })),
@@ -78,7 +97,7 @@ export function TaskWorkspace() {
       const [sessionResponse, actorResponse, requirementResponse] = await Promise.all([
         fetchSessionMe(actorId),
         fetchSessionActors(),
-        fetchRequirementSummaries()
+        fetchRequirementSummaries(undefined, undefined, actorId)
       ]);
       setSessionUser(sessionResponse);
       setActors(actorResponse);
@@ -98,7 +117,7 @@ export function TaskWorkspace() {
         assigneeUserId: undefined,
         status,
         keyword: keyword || undefined
-      });
+      }, actorId);
       setTasks(taskResponse);
     } catch (error) {
       apiMessage.error(error instanceof Error ? error.message : '任务列表加载失败');
@@ -133,6 +152,17 @@ export function TaskWorkspace() {
       estimatedHours: 4,
       plannedStartTime: dayjs(),
       plannedEndTime: dayjs().add(1, 'day')
+    });
+  }
+
+  function applyTemplate(template: typeof QUICK_TEMPLATES[number]) {
+    openDrawer('CREATE');
+    taskForm.setFieldsValue({
+      requirementId: requirementId ?? linkedRequirementId ?? requirements[0]?.requirementId,
+      title: template.title,
+      taskType: template.taskType,
+      phase: template.phase,
+      estimatedHours: template.estimatedHours
     });
   }
 
@@ -243,7 +273,12 @@ export function TaskWorkspace() {
               allowClear
               value={requirementId}
               options={requirementOptions}
-              onChange={setRequirementId}
+              onChange={(value) => {
+                setRequirementId(value);
+                if (value) {
+                  onRequirementChange?.(value);
+                }
+              }}
               placeholder="选择需求"
             />
           </div>
@@ -265,6 +300,25 @@ export function TaskWorkspace() {
             <Search allowClear placeholder="搜索任务标题或需求标题" onSearch={setKeyword} onChange={(event) => setKeyword(event.target.value)} />
           </div>
         </div>
+
+        {canManageTasks ? (
+          <div style={{ marginTop: 20 }}>
+            <Alert
+              type="info"
+              showIcon
+              message="任务拆分建议控制在 3 个工作日内，可直接基于常用模板快速起草任务。"
+              description={
+                <Space wrap style={{ marginTop: 8 }}>
+                  {QUICK_TEMPLATES.map((template) => (
+                    <Button key={template.label} size="small" onClick={() => applyTemplate(template)}>
+                      {template.label}
+                    </Button>
+                  ))}
+                </Space>
+              }
+            />
+          </div>
+        ) : null}
 
         <Table
           rowKey={(row) => row.taskId}

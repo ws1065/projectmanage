@@ -1,6 +1,8 @@
 package com.projectman.backend.notification.service;
 
 import com.projectman.backend.notification.dto.NotificationConfigUpsertRequest;
+import com.projectman.backend.notification.vo.NotificationChannelStatusVO;
+import com.projectman.backend.notification.vo.NotificationChannelVerifyVO;
 import com.projectman.backend.notification.vo.NotificationConfigVO;
 import com.projectman.backend.notification.vo.ReminderCandidateVO;
 import com.projectman.backend.notification.vo.ReminderDispatchResultVO;
@@ -36,15 +38,21 @@ public class NotificationService {
     private final Map<String, ReminderSender> reminderSenders;
     private final LoggingReminderSender loggingReminderSender;
     private final boolean dispatchEnabled;
+    private final String dingtalkWebhook;
+    private final String mailHost;
 
     public NotificationService(JdbcTemplate jdbcTemplate,
                                List<ReminderSender> reminderSenders,
                                LoggingReminderSender loggingReminderSender,
-                               @Value("${notification.dispatch.enabled:false}") boolean dispatchEnabled) {
+                               @Value("${notification.dispatch.enabled:false}") boolean dispatchEnabled,
+                               @Value("${notification.channels.dingtalk.webhook:}") String dingtalkWebhook,
+                               @Value("${spring.mail.host:}") String mailHost) {
         this.jdbcTemplate = jdbcTemplate;
         this.reminderSenders = reminderSenders.stream().collect(Collectors.toMap(ReminderSender::channel, sender -> sender, (left, right) -> left));
         this.loggingReminderSender = loggingReminderSender;
         this.dispatchEnabled = dispatchEnabled;
+        this.dingtalkWebhook = dingtalkWebhook;
+        this.mailHost = mailHost;
     }
 
     public List<NotificationConfigVO> listConfigs() {
@@ -229,6 +237,46 @@ public class NotificationService {
             .setChannels(new ArrayList<>(channels))
             .setExecutedAt((at == null ? LocalDateTime.now() : at).format(DATE_TIME_FORMATTER))
             .setSummary(candidates.isEmpty() ? "当前没有可分发的提醒。" : "已完成提醒分发执行。");
+    }
+
+    public List<NotificationChannelStatusVO> getChannelStatus() {
+        return List.of(
+            new NotificationChannelStatusVO()
+                .setChannel("EMAIL")
+                .setConfigured(mailHost != null && !mailHost.isBlank())
+                .setDispatchEnabled(dispatchEnabled)
+                .setMessage(mailHost == null || mailHost.isBlank()
+                    ? "未配置 SMTP host"
+                    : "已配置 SMTP host: " + mailHost),
+            new NotificationChannelStatusVO()
+                .setChannel("DINGTALK")
+                .setConfigured(dingtalkWebhook != null && !dingtalkWebhook.isBlank())
+                .setDispatchEnabled(dispatchEnabled)
+                .setMessage(dingtalkWebhook == null || dingtalkWebhook.isBlank()
+                    ? "未配置 webhook"
+                    : "已配置钉钉 webhook")
+        );
+    }
+
+    public NotificationChannelVerifyVO verifyChannel(String channel) {
+        if (channel == null || channel.isBlank()) {
+            throw new IllegalArgumentException("channel 不能为空");
+        }
+        return switch (channel.trim().toUpperCase()) {
+            case "EMAIL" -> new NotificationChannelVerifyVO()
+                .setChannel("EMAIL")
+                .setAvailable(mailHost != null && !mailHost.isBlank())
+                .setMessage(mailHost == null || mailHost.isBlank()
+                    ? "邮件通道未配置 SMTP，当前无法做真实外发验证。"
+                    : "邮件通道配置存在，可继续使用真实收件箱做联通性验证。");
+            case "DINGTALK" -> new NotificationChannelVerifyVO()
+                .setChannel("DINGTALK")
+                .setAvailable(dingtalkWebhook != null && !dingtalkWebhook.isBlank())
+                .setMessage(dingtalkWebhook == null || dingtalkWebhook.isBlank()
+                    ? "钉钉通道未配置 webhook，当前无法做真实外发验证。"
+                    : "钉钉 webhook 已配置，可继续使用测试群机器人做联通性验证。");
+            default -> throw new IllegalArgumentException("不支持的提醒通道");
+        };
     }
 
     @Scheduled(cron = "${notification.dispatch.cron:0 */30 * * * *}")

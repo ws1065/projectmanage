@@ -1,6 +1,7 @@
 package com.projectman.backend.task.controller;
 
 import com.projectman.backend.management.vo.MutationResultVO;
+import com.projectman.backend.session.service.PermissionService;
 import com.projectman.backend.task.dto.TaskCompleteRequest;
 import com.projectman.backend.task.dto.TaskUpsertRequest;
 import com.projectman.backend.task.entity.Task;
@@ -25,22 +26,30 @@ public class TaskController {
 
     private final TaskWorkspaceService taskWorkspaceService;
     private final TaskService taskService;
+    private final PermissionService permissionService;
 
-    public TaskController(TaskWorkspaceService taskWorkspaceService, TaskService taskService) {
+    public TaskController(TaskWorkspaceService taskWorkspaceService,
+                          TaskService taskService,
+                          PermissionService permissionService) {
         this.taskWorkspaceService = taskWorkspaceService;
         this.taskService = taskService;
+        this.permissionService = permissionService;
     }
 
     @GetMapping
-    public List<TaskSummaryVO> listTasks(@RequestParam(required = false) Long requirementId,
+    public List<TaskSummaryVO> listTasks(@RequestHeader(value = "X-User-Id", required = false) Long actorId,
+                                         @RequestParam(required = false) Long requirementId,
                                          @RequestParam(required = false) Long assigneeUserId,
                                          @RequestParam(required = false) String status,
                                          @RequestParam(required = false) String keyword) {
+        permissionService.assertPermission(actorId, "VIEW_TASKS");
         return taskWorkspaceService.listTasks(requirementId, assigneeUserId, status, keyword);
     }
 
     @GetMapping("/{taskId}")
-    public Task getTask(@PathVariable Long taskId) {
+    public Task getTask(@RequestHeader(value = "X-User-Id", required = false) Long actorId,
+                        @PathVariable Long taskId) {
+        permissionService.assertPermission(actorId, "VIEW_TASKS");
         return taskService.findTask(taskId);
     }
 

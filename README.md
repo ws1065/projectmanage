@@ -33,6 +33,9 @@
 - 提醒配置、提醒命中预览、提醒分发执行
 - Excel / Git 导入、禅道适配接口预留、导入批次历史
 - 基础权限边界与可编辑管理页
+- 审计日志高级筛选与 CSV / Excel 双格式导出
+- Docker / Compose 部署脚本
+- Actuator / Prometheus 监控暴露与告警规则示例
 
 ## 3. 系统架构图
 
@@ -178,6 +181,7 @@ projectman/
 │  │  └─ data.sql
 │  ├─ scripts/
 │  │  └─ init_db.sh
+│  ├─ Dockerfile
 │  └─ pom.xml
 ├─ frontend/
 │  ├─ src/
@@ -185,8 +189,17 @@ projectman/
 │  │  ├─ services/
 │  │  ├─ types/
 │  │  └─ lib/
+│  ├─ Dockerfile
+│  ├─ nginx.conf
 │  ├─ package.json
 │  └─ vite.config.ts
+├─ docker-compose.yml
+├─ scripts/
+│  ├─ deploy/
+│  └─ ops/
+├─ ops/
+│  ├─ prometheus/
+│  └─ alertmanager/
 ├─ docs/
 │  └─ api.md
 └─ README.md
@@ -247,9 +260,41 @@ npm run dev
 
 - Vite 已代理 `/api` 到 `http://localhost:8080`
 
-## 10. 测试与构建
+## 10. Docker / Compose 启动
 
-### 10.1 后端测试
+### 10.1 启动应用
+
+```bash
+docker compose up -d --build
+```
+
+默认地址：
+
+- 前端：`http://localhost:8088`
+- 后端：`http://localhost:8080`
+
+### 10.2 启动应用 + 监控
+
+```bash
+docker compose --profile monitoring up -d --build
+```
+
+额外地址：
+
+- Prometheus：`http://localhost:9090`
+- Alertmanager：`http://localhost:9093`
+
+### 10.3 现成部署脚本
+
+```bash
+bash scripts/deploy/build-release.sh
+bash scripts/deploy/deploy-compose.sh
+bash scripts/deploy/deploy-compose.sh monitoring
+```
+
+## 11. 测试与构建
+
+### 11.1 后端测试
 
 ```bash
 cd backend
@@ -258,21 +303,21 @@ export PATH=$JAVA_HOME/bin:$PATH
 mvn test
 ```
 
-### 10.2 前端测试
+### 11.2 前端测试
 
 ```bash
 cd frontend
 npm test
 ```
 
-### 10.3 前端构建
+### 11.3 前端构建
 
 ```bash
 cd frontend
 npm run build
 ```
 
-## 11. API 概览
+## 12. API 概览
 
 详细接口见：
 
@@ -289,7 +334,7 @@ npm run build
 - 导入：`/api/imports/*`
 - 会话 / 权限：`/api/session/*`
 
-## 12. 导入使用方法
+## 13. 导入使用方法
 
 ### 12.1 Excel 导入
 
@@ -319,7 +364,7 @@ npm run build
 - 已提供模板骨架
 - 尚未绑定具体禅道版本表结构
 
-## 13. 提醒功能说明
+## 14. 提醒功能说明
 
 ### 13.1 提醒规则
 
@@ -352,7 +397,21 @@ npm run build
 - 若已配置钉钉机器人 webhook，可走钉钉外发
 - 若未配置真实通道，会自动降级到日志输出，不会导致系统报错
 
-## 14. 推荐部署方式
+### 14.4 提醒通道生产校验
+
+页面已支持：
+
+- `EMAIL` 通道状态查看
+- `DINGTALK` 通道状态查看
+- 通道配置验证按钮
+
+后端接口：
+
+- `GET /api/notifications/channels/status`
+- `GET /api/notifications/channels/verify?channel=EMAIL`
+- `GET /api/notifications/channels/verify?channel=DINGTALK`
+
+## 15. 推荐部署方式
 
 当前仓库最适合的部署方式是：
 
@@ -371,7 +430,7 @@ flowchart TD
     Backend --> SQLite[(SQLite DB)]
 ```
 
-### 14.1 前端部署
+### 15.1 前端部署
 
 ```bash
 cd frontend
@@ -383,7 +442,7 @@ npm run build
 
 - `frontend/dist/`
 
-### 14.2 后端部署
+### 15.2 后端部署
 
 ```bash
 cd backend
@@ -393,7 +452,7 @@ mvn clean package -DskipTests
 java -jar target/backend-0.0.1-SNAPSHOT.jar
 ```
 
-### 14.3 Nginx 反向代理示例
+### 15.3 Nginx 反向代理示例
 
 ```nginx
 server {
@@ -417,7 +476,7 @@ server {
 }
 ```
 
-### 14.4 systemd 运行后端示例
+### 15.4 systemd 运行后端示例
 
 ```ini
 [Unit]
@@ -437,7 +496,28 @@ User=www-data
 WantedBy=multi-user.target
 ```
 
-## 15. SQLite 与数据文件说明
+## 16. 运维与监控
+
+常用巡检脚本：
+
+```bash
+bash scripts/ops/check-health.sh
+bash scripts/ops/check-alerting.sh
+```
+
+关键端点：
+
+- `GET /actuator/health`
+- `GET /actuator/metrics`
+- `GET /actuator/prometheus`
+
+仓库已包含：
+
+- `ops/prometheus/prometheus.yml`
+- `ops/prometheus/alerts/projectman-rules.yml`
+- `ops/alertmanager/alertmanager.yml`
+
+## 17. SQLite 与数据文件说明
 
 默认数据库位置：
 
@@ -449,7 +529,23 @@ WantedBy=multi-user.target
 - 不要把生产 SQLite 文件直接提交到仓库
 - 升级前先备份 `.db` 文件
 
-## 16. 当前实现边界
+## 18. 页面截图
+
+真实页面截图目录：
+
+- [docs/screenshots](/home/wsw/workspace/projectman/docs/screenshots)
+
+建议优先查看：
+
+- `dashboard-overview.png`
+- `management-workspace.png`
+- `task-workspace.png`
+- `requirement-hub.png`
+- `notification-settings.png`
+- `import-center.png`
+- `audit-export.png`
+
+## 19. 当前实现边界
 
 当前已经实现：
 
@@ -465,7 +561,7 @@ WantedBy=multi-user.target
 - 更完整的批量导入错误导出与审计
 - Docker / Compose 部署脚本
 
-## 17. 功能演进建议
+## 20. 功能演进建议
 
 建议按以下顺序继续推进：
 
@@ -475,7 +571,7 @@ WantedBy=multi-user.target
 4. 增加生产部署脚本与运维监控
 5. 补导出报表和审计日志能力
 
-## 18. 文档索引
+## 21. 文档索引
 
 - API 文档：[docs/api.md](/home/wsw/workspace/projectman/docs/api.md)
 - 部署文档：[docs/deployment.md](/home/wsw/workspace/projectman/docs/deployment.md)

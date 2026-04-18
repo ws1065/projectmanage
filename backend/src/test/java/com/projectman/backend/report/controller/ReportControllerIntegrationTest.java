@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -67,5 +68,15 @@ class ReportControllerIntegrationTest {
                 .param("teamCode", "phoenix-core"))
             .andExpect(status().isOk())
             .andExpect(header().string("Content-Disposition", containsString("team-load.csv")));
+    }
+
+    @Test
+    void shouldExportTasksXlsx() throws Exception {
+        mockMvc.perform(get("/api/reports/export/tasks")
+                .param("requirementId", "10101")
+                .param("format", "xlsx"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", containsString("tasks-summary.xlsx")))
+            .andExpect(content().contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
     }
 }

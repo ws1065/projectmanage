@@ -8,6 +8,7 @@
 - 后端进程可用性
 - 提醒通道配置
 - 导入批次失败排查
+- Prometheus 指标采集与告警规则检查
 
 ## 2. SQLite 文件维护
 
@@ -81,6 +82,16 @@ cp backend/data/projectman.db /backup/projectman-$(date +%F).db
 
 - 打开 `notification.dispatch.enabled=true`
 
+### 4.4 通道校验接口
+
+推荐在部署后执行：
+
+```bash
+curl http://127.0.0.1:8080/api/notifications/channels/status
+curl "http://127.0.0.1:8080/api/notifications/channels/verify?channel=EMAIL"
+curl "http://127.0.0.1:8080/api/notifications/channels/verify?channel=DINGTALK"
+```
+
 ## 5. 导入故障排查
 
 ### 5.1 导入预览失败
@@ -128,6 +139,8 @@ cp backend/data/projectman.db /backup/projectman-$(date +%F).db
 ```bash
 curl http://127.0.0.1:8080/api/session/me
 curl "http://127.0.0.1:8080/api/reports/burndown?scopeType=ITERATION"
+curl http://127.0.0.1:8080/actuator/health
+curl http://127.0.0.1:8080/actuator/prometheus
 ```
 
 ### 7.2 前端资源
@@ -157,6 +170,14 @@ curl http://127.0.0.1:8080/api/imports/adapters
 - 提醒分发失败次数
 - 逾期任务数量变化
 - 高负载成员数量变化
+
+仓库已落地：
+
+- `ops/prometheus/prometheus.yml`
+- `ops/prometheus/alerts/projectman-rules.yml`
+- `ops/alertmanager/alertmanager.yml`
+- `scripts/ops/check-health.sh`
+- `scripts/ops/check-alerting.sh`
 
 ## 9. 生产使用建议
 
