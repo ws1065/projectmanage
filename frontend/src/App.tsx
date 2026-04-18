@@ -5,6 +5,7 @@ import {
   FilterOutlined,
   MailOutlined,
   ProfileOutlined,
+  SafetyCertificateOutlined,
   ReadOutlined,
   RiseOutlined,
   TeamOutlined,
@@ -14,6 +15,7 @@ import {
 import { Alert, Button, Card, Col, Layout, Row, Segmented, Select, Space, Statistic, Tag, Typography } from 'antd';
 import { useState, useTransition } from 'react';
 import { BurndownChartCard } from './components/BurndownChartCard';
+import { AuditAndExportWorkspace } from './components/AuditAndExportWorkspace';
 import { ImportCenterPanel } from './components/ImportCenterPanel';
 import { ManagementWorkspace } from './components/ManagementWorkspace';
 import { NotificationSettingsPanel } from './components/NotificationSettingsPanel';
@@ -50,7 +52,7 @@ const requirementOptions: Record<ScopeType, Array<{ label: string; value: number
 
 export default function App() {
   const [isPending, startTransition] = useTransition();
-  const [workspaceMode, setWorkspaceMode] = useState<'DASHBOARD' | 'MANAGEMENT' | 'REQUIREMENTS' | 'TASKS' | 'NOTIFICATIONS' | 'IMPORTS'>('DASHBOARD');
+  const [workspaceMode, setWorkspaceMode] = useState<'DASHBOARD' | 'MANAGEMENT' | 'REQUIREMENTS' | 'TASKS' | 'NOTIFICATIONS' | 'IMPORTS' | 'AUDIT'>('DASHBOARD');
   const [scope, setScope] = useState<ScopeType>('ITERATION');
   const [team, setTeam] = useState<string>('phoenix-core');
   const [selectedRequirementId, setSelectedRequirementId] = useState<number>(10101);
@@ -128,9 +130,10 @@ export default function App() {
                 { label: '需求协同', value: 'REQUIREMENTS', icon: <ReadOutlined /> },
                 { label: '任务工作区', value: 'TASKS', icon: <ProfileOutlined /> },
                 { label: '提醒配置', value: 'NOTIFICATIONS', icon: <MailOutlined /> },
-                { label: '导入中心', value: 'IMPORTS', icon: <UploadOutlined /> }
+                { label: '导入中心', value: 'IMPORTS', icon: <UploadOutlined /> },
+                { label: '审计与导出', value: 'AUDIT', icon: <SafetyCertificateOutlined /> }
               ]}
-              onChange={(value) => setWorkspaceMode(value as 'DASHBOARD' | 'MANAGEMENT' | 'REQUIREMENTS' | 'TASKS' | 'NOTIFICATIONS' | 'IMPORTS')}
+              onChange={(value) => setWorkspaceMode(value as 'DASHBOARD' | 'MANAGEMENT' | 'REQUIREMENTS' | 'TASKS' | 'NOTIFICATIONS' | 'IMPORTS' | 'AUDIT')}
             />
           </div>
 
@@ -194,7 +197,9 @@ export default function App() {
                   ? '当前工作区聚焦任务拆分、任务维护和开始/完成流转。'
                 : workspaceMode === 'NOTIFICATIONS'
                   ? '当前工作区聚焦提醒规则配置与命中预览。'
-                  : '当前工作区聚焦 Excel / Git 导入与禅道适配接口。'}
+                  : workspaceMode === 'IMPORTS'
+                    ? '当前工作区聚焦 Excel / Git 导入与禅道适配接口。'
+                    : '当前工作区聚焦审计日志与报表导出。'}
             />
           )}
         </Card>
@@ -300,6 +305,7 @@ export default function App() {
         {workspaceMode === 'TASKS' ? <TaskWorkspace /> : null}
         {workspaceMode === 'NOTIFICATIONS' ? <NotificationSettingsPanel /> : null}
         {workspaceMode === 'IMPORTS' ? <ImportCenterPanel /> : null}
+        {workspaceMode === 'AUDIT' ? <AuditAndExportWorkspace /> : null}
       </Content>
     </Layout>
   );

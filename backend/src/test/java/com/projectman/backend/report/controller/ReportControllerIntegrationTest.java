@@ -7,7 +7,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -49,5 +51,21 @@ class ReportControllerIntegrationTest {
             .andExpect(jsonPath("$.teamCode").value("phoenix-core"))
             .andExpect(jsonPath("$.members.length()").isNotEmpty())
             .andExpect(jsonPath("$.calendar.length()").isNotEmpty());
+    }
+
+    @Test
+    void shouldExportBurndownCsv() throws Exception {
+        mockMvc.perform(get("/api/reports/export/burndown").param("scopeType", "ITERATION"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", containsString("burndown.csv")));
+    }
+
+    @Test
+    void shouldExportTeamLoadCsv() throws Exception {
+        mockMvc.perform(get("/api/reports/export/team-load")
+                .param("scopeType", "ITERATION")
+                .param("teamCode", "phoenix-core"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", containsString("team-load.csv")));
     }
 }

@@ -87,3 +87,17 @@ export interface ImportBatch {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface AuditLogEntry {
+  id: number;
+  entityType: string;
+  entityId: number;
+  requirementId?: number | null;
+  taskId?: number | null;
+  actionType: string;
+  commentType: string;
+  operator: string;
+  relatedTitle: string;
+  content: string;
+  createdAt: string;
+}
