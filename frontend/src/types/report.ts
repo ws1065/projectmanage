@@ -1,3 +1,5 @@
+export type ScopeType = 'ITERATION' | 'RESEARCH';
+
 export interface BurndownPoint {
   date: string;
   remainingHours: number;
@@ -7,10 +9,14 @@ export interface BurndownPoint {
 
 export interface BurndownPayload {
   iterationName: string;
-  scopeType: 'ITERATION' | 'RESEARCH';
+  scopeType: ScopeType;
   remainingHours: number;
   totalEstimatedHours: number;
+  consumedHours: number;
+  completionRate: number;
   delayedTaskCount: number;
+  riskSummary: string;
+  nextCheckpoint: string;
   records: BurndownPoint[];
   phases: Array<{
     phase: string;
@@ -43,5 +49,47 @@ export interface RequirementLifecyclePayload {
   actualHours: number;
   delayedTaskCount: number;
   bugFixHours: number;
+  acceptanceTarget: string;
+  focusTasks: Array<{
+    id: string;
+    title: string;
+    owner: string;
+    status: string;
+    eta: string;
+    riskLevel: 'LOW' | 'MEDIUM' | 'HIGH';
+  }>;
   items: RequirementLifecycleItem[];
+}
+
+export interface TeamLoadMember {
+  id: number;
+  name: string;
+  role: string;
+  projects: string[];
+  averageLoad: number;
+  peakLoad: number;
+  dailyLoads: number[];
+}
+
+export interface TeamLoadSnapshot {
+  teamCode: string;
+  teamName: string;
+  monthLabel: string;
+  averageLoad: number;
+  peakLoad: number;
+  freeThreshold: number;
+  calendar: string[];
+  members: TeamLoadMember[];
+  insights: string[];
+  freeMembers: Array<{
+    name: string;
+    role: string;
+    availability: string;
+  }>;
+  overloadedMembers: Array<{
+    name: string;
+    role: string;
+    peakLoad: number;
+    reason: string;
+  }>;
 }

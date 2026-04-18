@@ -1,4 +1,4 @@
-import { Alert, Card, Skeleton, Space, Tag, Timeline, Typography } from 'antd';
+import { Alert, Card, Segmented, Skeleton, Space, Tag, Timeline, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import type { RequirementLifecycleItem, RequirementLifecyclePayload } from '../types/report';
@@ -14,6 +14,7 @@ export function RequirementLifecycleView({ requirementId, request }: Requirement
   const [payload, setPayload] = useState<RequirementLifecyclePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [eventFilter, setEventFilter] = useState<'ALL' | 'SYSTEM' | 'COMMENT' | 'REVIEW'>('ALL');
 
   useEffect(() => {
     let active = true;
@@ -49,12 +50,13 @@ export function RequirementLifecycleView({ requirementId, request }: Requirement
       return [];
     }
     return [...payload.items]
+      .filter((item) => eventFilter === 'ALL' || item.type === eventFilter)
       .sort((left, right) => dayjs(right.occurredAt).valueOf() - dayjs(left.occurredAt).valueOf())
       .map((item) => ({
         color: resolveColor(item),
         children: <TimelineEventCard item={item} />
       }));
-  }, [payload]);
+  }, [eventFilter, payload]);
 
   return (
     <Card className="panel-card timeline-panel" styles={{ body: { padding: 24 } }}>
@@ -85,7 +87,34 @@ export function RequirementLifecycleView({ requirementId, request }: Requirement
             </Tag>
             <Tag color="blue">负责人 {payload.owner}</Tag>
             <Tag color={payload.delayedTaskCount > 0 ? 'error' : 'success'}>延期任务 {payload.delayedTaskCount}</Tag>
+            <Tag color="purple">验收目标 {payload.acceptanceTarget}</Tag>
           </Space>
+
+          <div className="focus-task-list">
+            {payload.focusTasks.map((task) => (
+              <div key={task.id} className="focus-task-card">
+                <div>
+                  <strong>{task.title}</strong>
+                  <Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
+                    {task.owner} / {task.eta}
+                  </Paragraph>
+                </div>
+                <Tag color={resolveRiskTag(task.riskLevel)}>{task.status}</Tag>
+              </div>
+            ))}
+          </div>
+
+          <Segmented
+            block
+            value={eventFilter}
+            options={[
+              { label: '全部', value: 'ALL' },
+              { label: '系统动作', value: 'SYSTEM' },
+              { label: '评论', value: 'COMMENT' },
+              { label: '评审', value: 'REVIEW' }
+            ]}
+            onChange={(value) => setEventFilter(value as 'ALL' | 'SYSTEM' | 'COMMENT' | 'REVIEW')}
+          />
 
           <Timeline mode="left" items={timelineItems} />
         </Space>
@@ -130,4 +159,14 @@ function resolveColor(item: RequirementLifecycleItem) {
     return '#b48a2a';
   }
   return '#ba4e34';
+}
+
+function resolveRiskTag(riskLevel: 'LOW' | 'MEDIUM' | 'HIGH') {
+  if (riskLevel === 'HIGH') {
+    return 'error';
+  }
+  if (riskLevel === 'MEDIUM') {
+    return 'warning';
+  }
+  return 'success';
 }

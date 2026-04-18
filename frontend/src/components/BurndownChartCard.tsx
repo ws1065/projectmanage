@@ -1,19 +1,20 @@
-import { Alert, Card, Skeleton, Space, Statistic, Tag, Typography } from 'antd';
+import { Alert, Card, Progress, Skeleton, Space, Statistic, Tag, Typography } from 'antd';
 import ReactEChartsCore from 'echarts-for-react/lib/core';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { buildBurndownOption } from './burndownOption';
 import { echarts } from '../lib/echarts';
-import type { BurndownPayload } from '../types/report';
+import type { BurndownPayload, ScopeType } from '../types/report';
 
 const { Paragraph, Text, Title } = Typography;
 
 interface BurndownChartCardProps {
   title: string;
   subtitle: string;
-  request: () => Promise<BurndownPayload>;
+  scopeType: ScopeType;
+  request: (scopeType: ScopeType) => Promise<BurndownPayload>;
 }
 
-export function BurndownChartCard({ title, subtitle, request }: BurndownChartCardProps) {
+export function BurndownChartCard({ title, subtitle, scopeType, request }: BurndownChartCardProps) {
   const [payload, setPayload] = useState<BurndownPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +25,7 @@ export function BurndownChartCard({ title, subtitle, request }: BurndownChartCar
     setLoading(true);
     setError(null);
 
-    request()
+    request(scopeType)
       .then((response) => {
         if (!active) {
           return;
@@ -46,7 +47,7 @@ export function BurndownChartCard({ title, subtitle, request }: BurndownChartCar
     return () => {
       active = false;
     };
-  }, [request]);
+  }, [request, scopeType]);
 
   return (
     <Card className="panel-card" styles={{ body: { padding: 24 } }}>
@@ -75,11 +76,36 @@ export function BurndownChartCard({ title, subtitle, request }: BurndownChartCar
 
       {!loading && !error && deferredPayload ? (
         <Space direction="vertical" size={18} style={{ width: '100%' }}>
+          <Alert
+            type={deferredPayload.delayedTaskCount > 0 ? 'warning' : 'success'}
+            showIcon
+            message={deferredPayload.riskSummary}
+          />
+
           <Space size={20} wrap>
             <Statistic title="迭代范围" value={deferredPayload.iterationName} valueStyle={{ fontSize: 20 }} />
             <Statistic title="观测类型" value={deferredPayload.scopeType === 'ITERATION' ? '产品迭代' : '技术研究'} />
             <Statistic title="剩余工时" value={deferredPayload.remainingHours} suffix="h" />
+            <Statistic title="累计消耗" value={deferredPayload.consumedHours} suffix="h" />
           </Space>
+
+          <div className="progress-band">
+            <div>
+              <Text strong>完成率</Text>
+              <Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
+                下一检查点：{deferredPayload.nextCheckpoint}
+              </Paragraph>
+            </div>
+            <div className="progress-metric">
+              <strong>{deferredPayload.completionRate}%</strong>
+              <Progress
+                percent={deferredPayload.completionRate}
+                showInfo={false}
+                strokeColor="#ba4e34"
+                trailColor="rgba(36, 31, 26, 0.08)"
+              />
+            </div>
+          </div>
 
           <ReactEChartsCore
             echarts={echarts}

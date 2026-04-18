@@ -7,7 +7,11 @@ const payload: BurndownPayload = {
   scopeType: 'ITERATION',
   remainingHours: 14,
   totalEstimatedHours: 80,
+  consumedHours: 66,
+  completionRate: 82,
   delayedTaskCount: 1,
+  riskSummary: '风险摘要',
+  nextCheckpoint: '04-16 18:00',
   phases: [
     { phase: '开发执行', owner: 'Ming', estimatedHours: 60 }
   ],
