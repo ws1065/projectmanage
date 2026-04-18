@@ -1,4 +1,5 @@
 import {
+  AppstoreOutlined,
   BarChartOutlined,
   ClockCircleOutlined,
   FilterOutlined,
@@ -12,6 +13,7 @@ import { Alert, Button, Card, Col, Layout, Row, Segmented, Select, Space, Statis
 import { useState, useTransition } from 'react';
 import { BurndownChartCard } from './components/BurndownChartCard';
 import { ImportCenterPanel } from './components/ImportCenterPanel';
+import { ManagementWorkspace } from './components/ManagementWorkspace';
 import { NotificationSettingsPanel } from './components/NotificationSettingsPanel';
 import { RequirementLifecycleView } from './components/RequirementLifecycleView';
 import { TeamLoadPanel } from './components/TeamLoadPanel';
@@ -44,7 +46,7 @@ const requirementOptions: Record<ScopeType, Array<{ label: string; value: number
 
 export default function App() {
   const [isPending, startTransition] = useTransition();
-  const [workspaceMode, setWorkspaceMode] = useState<'DASHBOARD' | 'NOTIFICATIONS' | 'IMPORTS'>('DASHBOARD');
+  const [workspaceMode, setWorkspaceMode] = useState<'DASHBOARD' | 'MANAGEMENT' | 'NOTIFICATIONS' | 'IMPORTS'>('DASHBOARD');
   const [scope, setScope] = useState<ScopeType>('ITERATION');
   const [team, setTeam] = useState<string>('phoenix-core');
   const [selectedRequirementId, setSelectedRequirementId] = useState<number>(10101);
@@ -118,10 +120,11 @@ export default function App() {
               value={workspaceMode}
               options={[
                 { label: '交付观测台', value: 'DASHBOARD', icon: <BarChartOutlined /> },
+                { label: '基础管理', value: 'MANAGEMENT', icon: <AppstoreOutlined /> },
                 { label: '提醒配置', value: 'NOTIFICATIONS', icon: <MailOutlined /> },
                 { label: '导入中心', value: 'IMPORTS', icon: <UploadOutlined /> }
               ]}
-              onChange={(value) => setWorkspaceMode(value as 'DASHBOARD' | 'NOTIFICATIONS' | 'IMPORTS')}
+              onChange={(value) => setWorkspaceMode(value as 'DASHBOARD' | 'MANAGEMENT' | 'NOTIFICATIONS' | 'IMPORTS')}
             />
           </div>
 
@@ -177,9 +180,11 @@ export default function App() {
             <Alert
               type="info"
               showIcon
-              message={workspaceMode === 'NOTIFICATIONS'
-                ? '当前工作区聚焦提醒规则配置与命中预览。'
-                : '当前工作区聚焦 Excel / Git 导入与禅道适配接口。'}
+              message={workspaceMode === 'MANAGEMENT'
+                ? '当前工作区聚焦团队、项目/迭代和需求摘要管理。'
+                : workspaceMode === 'NOTIFICATIONS'
+                  ? '当前工作区聚焦提醒规则配置与命中预览。'
+                  : '当前工作区聚焦 Excel / Git 导入与禅道适配接口。'}
             />
           )}
         </Card>
@@ -280,6 +285,7 @@ export default function App() {
           </>
         ) : null}
 
+        {workspaceMode === 'MANAGEMENT' ? <ManagementWorkspace /> : null}
         {workspaceMode === 'NOTIFICATIONS' ? <NotificationSettingsPanel /> : null}
         {workspaceMode === 'IMPORTS' ? <ImportCenterPanel /> : null}
       </Content>
