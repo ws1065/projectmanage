@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: projectman-backend
+  datasource:
+    driver-class-name: org.sqlite.JDBC
+    url: jdbc:sqlite:./data/projectman.db
+
+mybatis-plus:
+  global-config:
+    banner: false
+  configuration:
+    map-underscore-to-camel-case: true
+    jdbc-type-for-null: 'null'
